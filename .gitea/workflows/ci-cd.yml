@@ -273,7 +273,7 @@ jobs:
           } else {
               Write-Output "Govee service is not running"
           }
-          
+
       - name: Deploy to staging (Windows)
         shell: pwsh
         run: |
@@ -481,117 +481,6 @@ jobs:
           Write-Output "🚀 Deploying to production environment"
           docker-compose -f ci/docker-compose.production.yml -p temperature-production up -d --build
           Write-Output "✅ Deployment to production complete"
-      - name: Setup Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: "3.11"
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-      - name: Deploy Govee Service Production
-        shell: pwsh
-        run: |
-          # Start Govee service with proper detachment
-          $pidFile = "${{ vars.TEMPERATURE_DIR }}\govee_service.pid"
-          $logFile = "${{ vars.TEMPERATURE_DIR }}\logs\govee_service.log"
-          $errorFile = "${{ vars.TEMPERATURE_DIR }}\logs\govee_service_error.log"
-
-          # Ensure logs directory exists
-          if (-not (Test-Path "${{ vars.TEMPERATURE_DIR }}\logs")) {
-              New-Item -ItemType Directory -Path "${{ vars.TEMPERATURE_DIR }}\logs" -Force
-          }
-
-          # Stop existing service if running
-          if (Test-Path $pidFile) {
-              $existingPid = Get-Content $pidFile -ErrorAction SilentlyContinue
-              if ($existingPid -and (Get-Process -Id $existingPid -ErrorAction SilentlyContinue)) {
-                  Write-Output "Stopping existing Govee service with PID $existingPid"
-                  Stop-Process -Id $existingPid -Force
-                  Start-Sleep -Seconds 2
-              }
-              Remove-Item $pidFile -ErrorAction SilentlyContinue
-          }
-
-          # Verify Python is available and service file exists
-          Write-Output "Verifying prerequisites..."
-          try {
-              $pythonVersion = & python.exe --version 2>&1
-              Write-Output "Python found: $pythonVersion"
-          } catch {
-              Write-Output "❌ Python not found in PATH"
-              exit 1
-          }
-
-          if (-not (Test-Path "services/govee_service.py")) {
-              Write-Output "❌ Govee service file not found: services/govee_service.py"
-              exit 1
-          }
-
-          Write-Output "Starting Govee service..."
-          try {
-              # Use simple Start-Process with proper detachment
-              # Set working directory to the source code directory, not the data directory
-              $sourceDir = Get-Location
-              Write-Output "Source directory: $sourceDir"
-              
-              $process = Start-Process -FilePath "python.exe" `
-                  -ArgumentList "services/govee_service.py" `
-                  -WorkingDirectory $sourceDir `
-                  -WindowStyle Hidden `
-                  -PassThru `
-                  -RedirectStandardOutput $logFile `
-                  -RedirectStandardError $errorFile
-
-              if ($process) {
-                  # Save PID immediately
-                  $process.Id | Out-File $pidFile -Encoding UTF8
-                  Write-Output "✅ Govee service started successfully with PID $($process.Id)"
-                  Write-Output "Process started and detached successfully"
-              } else {
-                  Write-Output "❌ Failed to start Govee service"
-                  exit 1
-              }
-
-          } catch {
-              Write-Output "❌ Error starting Govee service: $($_.Exception.Message)"
-              exit 1
-          }
-
-          # Brief verification that the process started
-          Start-Sleep -Seconds 5
-          $savedPid = Get-Content $pidFile -ErrorAction SilentlyContinue
-          if ($savedPid -and (Get-Process -Id $savedPid -ErrorAction SilentlyContinue)) {
-              Write-Output "✅ Govee service is running successfully with PID $savedPid"
-
-              # Show recent log entries to confirm it's working
-              if (Test-Path $logFile) {
-                  Write-Output "Recent log entries (last 3):"
-                  Get-Content $logFile -Tail 3 -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "  $_" }
-              }
-          } else {
-              Write-Output "⚠️ Govee service verification failed"
-
-              if ($savedPid) {
-                  Write-Output "PID $savedPid was saved but process is no longer running"
-              } else {
-                  Write-Output "No PID found in file $pidFile"
-              }
-
-              # Show recent log entries for debugging
-              if (Test-Path $logFile) {
-                  Write-Output "Recent log entries:"
-                  Get-Content $logFile -Tail 5 -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "  $_" }
-              }
-
-              if (Test-Path $errorFile) {
-                  Write-Output "Recent error log entries:"
-                  Get-Content $errorFile -Tail 5 -ErrorAction SilentlyContinue | ForEach-Object { Write-Output "  $_" }
-              }
-
-              # Don't exit with error - the service might have started but verification timing issues
-              Write-Output "Note: Service may still be starting up. Check logs manually if needed."
-          }
       - name: Wait for services to be ready (Windows)
         shell: pwsh
         run: |

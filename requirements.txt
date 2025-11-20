@@ -1,5 +1,5 @@
 # Core Django and web framework
-Django>=5.2.0
+Django>=5.2.8
 
 # WSGI server for production
 gunicorn>=20.1.0
@@ -26,3 +26,5 @@ safety
 
 # Govee Service dependencies
 bleak
+
+Authlib>=1.6.5
