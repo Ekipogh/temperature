@@ -379,6 +379,12 @@
                                         title: {
                                             display: true,
                                             text: 'Temperature (°C)'
+                                        },
+                                        grid: {
+                                            lineWidth: ({tick}) => {
+                                                if (tick.value === 0) return 2;
+                                                return tick.value % 5 === 0 ? 1 : 0.5;
+                                            }
                                         }
                                     }
                                 },
@@ -485,7 +491,13 @@
                                         text: 'Humidity (%)'
                                     },
                                     min: 0,
-                                    max: 100
+                                    max: 100,
+                                    grid: {
+                                        lineWidth: ({tick}) => {
+                                            if (tick.value === 0) return 2;
+                                            return tick.value % 10 === 0 ? 1 : 0.5;
+                                        }
+                                    }
                                 }
                             },
                             plugins: {
