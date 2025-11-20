@@ -53,6 +53,7 @@ services:
       - DATABASE_PATH=/app/data/db.sqlite3
       - ENVIRONMENT=production
       - DAEMON_STATUS_FILE=/app/data/daemon_status.json
+      - GOVEE_STATUS_FILE=/app/data/govee_status.json
       # SwitchBot credentials from host .env or secrets
       - SWITCHBOT_TOKEN=${SWITCHBOT_TOKEN}
       - SWITCHBOT_SECRET=${SWITCHBOT_SECRET}
@@ -90,6 +91,7 @@ services:
       - DATABASE_PATH=/app/data/db.sqlite3
       - ENVIRONMENT=production
       - DAEMON_STATUS_FILE=/app/data/daemon_status.json
+      - GOVEE_STATUS_FILE=/app/data/govee_status.json
       - DJANGO_DEBUG=${DJANGO_DEBUG:-False}
       - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
       # SwitchBot credentials from host .env or secrets

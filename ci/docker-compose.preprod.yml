@@ -23,6 +23,7 @@ services:
       - DATABASE_PATH=/app/data/db.sqlite3
       - ENVIRONMENT=preprod
       - DAEMON_STATUS_FILE=/app/data/daemon_status.json
+      - GOVEE_STATUS_FILE=/app/data/govee_status.json
       # SwitchBot credentials from host .env or secrets
       - SWITCHBOT_TOKEN=${SWITCHBOT_TOKEN}
       - SWITCHBOT_SECRET=${SWITCHBOT_SECRET}
@@ -60,6 +61,7 @@ services:
       - DATABASE_PATH=/app/data/db.sqlite3
       - ENVIRONMENT=preprod
       - DAEMON_STATUS_FILE=/app/data/daemon_status.json
+      - GOVEE_STATUS_FILE=/app/data/govee_status.json
       # SwitchBot credentials from host .env or secrets
       - SWITCHBOT_TOKEN=${SWITCHBOT_TOKEN}
       - SWITCHBOT_SECRET=${SWITCHBOT_SECRET}
