@@ -518,6 +518,9 @@
                         title: {
                             display: true,
                             text: 'Temperature (°C)'
+                        },
+                        grid: {
+                            lineWidth: ({tick}) => tick.value === 0 ? 2 : 1,
                         }
                     },
                     y1: {
@@ -530,6 +533,7 @@
                         },
                         grid: {
                             drawOnChartArea: false,
+                            lineWidth: ({tick}) => tick.value === 0 ? 2 : 1,
                         },
                     }
                 },
@@ -588,6 +592,9 @@
                             title: {
                                 display: true,
                                 text: 'Temperature (°C)'
+                            },
+                            grid: {
+                                lineWidth: ({tick}) => tick.value === 0 ? 2 : 1,
                             }
                         },
                         y1: {
@@ -600,6 +607,7 @@
                             },
                             grid: {
                                 drawOnChartArea: false,
+                                lineWidth: ({tick}) => tick.value === 0 ? 2 : 1,
                             },
                         }
                     },
@@ -646,6 +654,9 @@
                             title: {
                                 display: true,
                                 text: 'Temperature (°C)'
+                            },
+                            grid: {
+                                lineWidth: ({tick}) => tick.value === 0 ? 2 : 1,
                             }
                         },
                         y1: {
@@ -653,6 +664,9 @@
                             title: {
                                 display: true,
                                 text: 'Humidity (%)'
+                            },
+                            grid: {
+                                lineWidth: ({tick}) => tick.value === 0 ? 2 : 1,
                             }
                         }
                     },
@@ -660,6 +674,15 @@
                         title: {
                             display: true,
                             text: 'Monthly Temperature and Humidity Averages'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            max: 100,
+                        },
+                        y1: {
+                            max: 50,
+                            min: -50,
                         }
                     }
                 }
