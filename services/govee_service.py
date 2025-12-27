@@ -9,6 +9,7 @@ import re
 from django.utils import timezone
 from datetime import datetime, timezone as dt_timezone
 from pathlib import Path
+from os import system
 
 # Adjust the Python path to include the project directory
 project_dir = Path(__file__).parent.parent  # Point to project root
@@ -101,6 +102,7 @@ class GoveeService:
             except ValueError:
                 logging.error(
                     f"Invalid interval value: {interval_env}. Using default: {self.interval} seconds.")
+        system("title Govee Service")
 
         # Use the current Python executable (from the active virtual environment)
         python_executable = sys.executable
