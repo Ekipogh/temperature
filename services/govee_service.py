@@ -6,6 +6,7 @@ import sys
 import django
 import logging
 import re
+import signal
 from django.utils import timezone
 from datetime import datetime, timezone as dt_timezone
 from pathlib import Path
@@ -91,6 +92,9 @@ class GoveeService:
     def __init__(self):
         # Initialize Django database service
         self.db_service = DjangoDatabaseService()
+        # Store reference to subprocess for signal handling
+        self.process = None
+        self.shutdown_requested = False
         # govee-h5075 executable path
         _exe_path = os.path.join("thirdparty", "govee", "govee-h5075.py")
 
@@ -124,10 +128,41 @@ class GoveeService:
         with open(self.pid_file_path, "w") as f:
             f.write(str(os.getpid()))
 
+        # Register signal handlers for graceful shutdown
+        signal.signal(signal.SIGTERM, self._signal_handler)
+        signal.signal(signal.SIGINT, self._signal_handler)
+
+
+    def _signal_handler(self, signum, frame):
+        """Handle SIGTERM and SIGINT signals for graceful shutdown."""
+        signal_name = "SIGTERM" if signum == signal.SIGTERM else "SIGINT"
+        logger.info(f"Received {signal_name}, initiating graceful shutdown...")
+        self.shutdown_requested = True
+        self.update_status("stopping")
+
+        # Terminate the subprocess if it's running
+        if self.process and self.process.poll() is None:
+            logger.info("Terminating subprocess...")
+            try:
+                self.process.terminate()
+                # Wait briefly for graceful termination
+                try:
+                    self.process.wait(timeout=5)
+                    logger.info("Subprocess terminated gracefully")
+                except subprocess.TimeoutExpired:
+                    logger.warning("Subprocess did not terminate, forcing kill...")
+                    self.process.kill()
+                    self.process.wait()
+            except Exception as e:
+                logger.error(f"Error terminating subprocess: {e}")
+
+        self.update_status("stopped")
+        logger.info("Shutdown complete")
+        sys.exit(0)
 
     def run_subprocess(self, command, env=None, callback=None):
         """Run a subprocess command and optionally process its output with a callback."""
-        process = subprocess.Popen(
+        self.process = subprocess.Popen(
             command,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -138,18 +173,20 @@ class GoveeService:
             errors="replace"  # Replace invalid UTF-8 bytes instead of failing
         )
 
-        if not process.stdout:
+        if not self.process.stdout:
             logger.error("Failed to capture subprocess output.")
             return
-        with process.stdout:
-            for line in iter(process.stdout.readline, ""):
+        with self.process.stdout:
+            for line in iter(self.process.stdout.readline, ""):
+                if self.shutdown_requested:
+                    break
                 line = line.strip()  # Remove whitespace and newlines
                 if line:  # Only process non-empty lines
                     if callback:
                         callback(line)
                         self.status["last_update"] = timezone.now().isoformat()
                         self.update_status("running")
-        process.wait()
+        self.process.wait()
 
     def handle_output(self, line):
         """Handle output lines from the subprocess."""
