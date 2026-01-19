@@ -1,9 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ location }} - Temperature Monitor</title>
+
+    <!-- Apply saved theme immediately to prevent flash -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-bs-theme', savedTheme);
+            }
+        })();
+    </script>
 
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -28,7 +38,6 @@
         }
         .metric-icon {
             font-size: 2.5rem;
-            color: #6c757d;
         }
         .temperature-icon { color: #e74c3c; }
         .humidity-icon { color: #3498db; }
@@ -39,23 +48,28 @@
         .status-warning { color: #f39c12; }
         .status-error { color: #e74c3c; }
         .timeline-item {
-            border-left: 3px solid #dee2e6;
+            border-left: 3px solid var(--bs-border-color);
             padding-left: 15px;
             margin-bottom: 10px;
         }
         .timeline-time {
             font-size: 0.8rem;
-            color: #6c757d;
         }
         .page-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
             padding: 2rem 0;
             margin-bottom: 2rem;
         }
+        [data-bs-theme="light"] .page-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        [data-bs-theme="dark"] .page-header {
+            background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+            color: white;
+        }
     </style>
 </head>
-<body class="bg-light">
+<body>
     <!-- Page Header -->
     <div class="page-header">
         <div class="container">
@@ -212,14 +226,14 @@
                         {% if daily_extremes.min_temp and daily_extremes.max_temp %}
                         <div class="row">
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-temperature-low text-primary"></i>
                                     <h6 class="mt-2 mb-0">Min Temperature</h6>
                                     <h4 class="text-primary">{{ daily_extremes.min_temp|floatformat:1 }}°C</h4>
                                 </div>
                             </div>
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-temperature-high text-danger"></i>
                                     <h6 class="mt-2 mb-0">Max Temperature</h6>
                                     <h4 class="text-danger">{{ daily_extremes.max_temp|floatformat:1 }}°C</h4>
@@ -229,14 +243,14 @@
                         {% if daily_extremes.min_humidity and daily_extremes.max_humidity %}
                         <div class="row mt-3">
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-tint text-info"></i>
                                     <h6 class="mt-2 mb-0">Min Humidity</h6>
                                     <h4 class="text-info">{{ daily_extremes.min_humidity|floatformat:1 }}%</h4>
                                 </div>
                             </div>
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-tint text-primary"></i>
                                     <h6 class="mt-2 mb-0">Max Humidity</h6>
                                     <h4 class="text-primary">{{ daily_extremes.max_humidity|floatformat:1 }}%</h4>
@@ -259,14 +273,14 @@
                         {% if weekly_extremes.min_temp and weekly_extremes.max_temp %}
                         <div class="row">
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-temperature-low text-primary"></i>
                                     <h6 class="mt-2 mb-0">Min Temperature</h6>
                                     <h4 class="text-primary">{{ weekly_extremes.min_temp|floatformat:1 }}°C</h4>
                                 </div>
                             </div>
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-temperature-high text-danger"></i>
                                     <h6 class="mt-2 mb-0">Max Temperature</h6>
                                     <h4 class="text-danger">{{ weekly_extremes.max_temp|floatformat:1 }}°C</h4>
@@ -276,14 +290,14 @@
                         {% if weekly_extremes.min_humidity and weekly_extremes.max_humidity %}
                         <div class="row mt-3">
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-tint text-info"></i>
                                     <h6 class="mt-2 mb-0">Min Humidity</h6>
                                     <h4 class="text-info">{{ weekly_extremes.min_humidity|floatformat:1 }}%</h4>
                                 </div>
                             </div>
                             <div class="col-6 text-center">
-                                <div class="p-3 bg-light rounded">
+                                <div class="p-3  rounded">
                                     <i class="fas fa-tint text-primary"></i>
                                     <h6 class="mt-2 mb-0">Max Humidity</h6>
                                     <h4 class="text-primary">{{ weekly_extremes.max_humidity|floatformat:1 }}%</h4>
@@ -383,7 +397,7 @@
                         </h5>
                         <div class="row g-2">
                             <div class="col-12">
-                                <div class="p-2 bg-light rounded text-center">
+                                <div class="p-2  rounded text-center">
                                     <small class="text-muted d-block">All-Time Average</small>
                                     <strong>{{ total_stats.avg_temp|floatformat:1|default:"--" }}°C</strong>
                                     {% if total_stats.avg_humidity %}
@@ -392,33 +406,33 @@
                                 </div>
                             </div>
                             <div class="col-6">
-                                <div class="p-2 bg-light rounded text-center">
+                                <div class="p-2  rounded text-center">
                                     <small class="text-muted d-block">Min Temp</small>
                                     <strong class="text-primary">{{ total_stats.min_temp|floatformat:1|default:"--" }}°C</strong>
                                 </div>
                             </div>
                             <div class="col-6">
-                                <div class="p-2 bg-light rounded text-center">
+                                <div class="p-2  rounded text-center">
                                     <small class="text-muted d-block">Max Temp</small>
                                     <strong class="text-danger">{{ total_stats.max_temp|floatformat:1|default:"--" }}°C</strong>
                                 </div>
                             </div>
                             {% if total_stats.min_humidity and total_stats.max_humidity %}
                             <div class="col-6">
-                                <div class="p-2 bg-light rounded text-center">
+                                <div class="p-2  rounded text-center">
                                     <small class="text-muted d-block">Min Humidity</small>
                                     <strong class="text-info">{{ total_stats.min_humidity|floatformat:1 }}%</strong>
                                 </div>
                             </div>
                             <div class="col-6">
-                                <div class="p-2 bg-light rounded text-center">
+                                <div class="p-2  rounded text-center">
                                     <small class="text-muted d-block">Max Humidity</small>
                                     <strong class="text-primary">{{ total_stats.max_humidity|floatformat:1 }}%</strong>
                                 </div>
                             </div>
                             {% endif %}
                             <div class="col-12">
-                                <div class="p-2 bg-light rounded text-center">
+                                <div class="p-2  rounded text-center">
                                     <small class="text-muted d-block">First Reading</small>
                                     <strong>{{ first_reading.timestamp|date:"M d, Y"|default:"Unknown" }}</strong>
                                 </div>
