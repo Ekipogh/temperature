@@ -1,5 +1,6 @@
 # Core Django and web framework
-Django>=5.2.8
+Django>=5.2.10
+sqlparse>=0.5.4  # Security: CVE fix
 
 # WSGI server for production
 gunicorn>=20.1.0
@@ -28,3 +29,8 @@ safety
 bleak
 
 Authlib>=1.6.5
+
+# Security updates for transitive dependencies
+urllib3>=2.6.0
+sqlparse>=0.5.4
+filelock>=3.20.1
