@@ -1,16 +1,18 @@
-import json
-import os
 import csv
-import subprocess
-import sys
-import django
+import json
 import logging
+import os
 import re
 import signal
-from django.utils import timezone
-from datetime import datetime, timezone as dt_timezone
-from pathlib import Path
+import subprocess
+import sys
+from datetime import datetime
+from datetime import timezone as dt_timezone
 from os import system
+from pathlib import Path
+
+import django
+from django.utils import timezone
 
 # Adjust the Python path to include the project directory
 project_dir = Path(__file__).parent.parent  # Point to project root
@@ -20,8 +22,7 @@ sys.path.append(str(project_dir))
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    handlers=[logging.FileHandler(
-        "govee_service.log"), logging.StreamHandler()],
+    handlers=[logging.FileHandler("govee_service.log"), logging.StreamHandler()],
 )
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,9 @@ logger = logging.getLogger(__name__)
 class DjangoDatabaseService:
     def __init__(self):
         # Setup Django
-        database_path = os.getenv("GOVEE_DJANGO_DB_PATH", os.path.join(
-            project_dir, "data", "db.sqlite3"))
+        database_path = os.getenv(
+            "GOVEE_DJANGO_DB_PATH", os.path.join(project_dir, "data", "db.sqlite3")
+        )
         os.environ["DATABASE_PATH"] = database_path
         os.environ.setdefault("DJANGO_SETTINGS_MODULE", "temperature.settings")
         django.setup()
@@ -68,6 +70,7 @@ class DjangoDatabaseService:
             except Exception:
                 # Final fallback: manual DST detection
                 import time
+
                 is_dst = time.daylight and time.localtime().tm_isdst
                 offset_hours = 1 if is_dst else 0
                 dt_utc_naive = dt - timedelta(hours=offset_hours)
@@ -75,15 +78,18 @@ class DjangoDatabaseService:
 
         return dt_utc
 
-    def save_temperature_humidity(self, timestamp_str: str, location: str, temperature: float, humidity: float):
+    def save_temperature_humidity(
+        self, timestamp_str: str, location: str, temperature: float, humidity: float
+    ):
         timestamp = self.convert_timestamp(timestamp_str)
 
         from homepage.models import Temperature
+
         temp_record = Temperature(
             timestamp=timestamp,
             location=location,
             temperature=temperature,
-            humidity=humidity
+            humidity=humidity,
         )
         temp_record.save()
 
@@ -105,14 +111,20 @@ class GoveeService:
                 self.interval = int(interval_env)
             except ValueError:
                 logging.error(
-                    f"Invalid interval value: {interval_env}. Using default: {self.interval} seconds.")
+                    f"Invalid interval value: {interval_env}. Using default: {self.interval} seconds."
+                )
         system("title Govee Service")
 
         # Use the current Python executable (from the active virtual environment)
         python_executable = sys.executable
 
-        self._command = [python_executable, _exe_path,
-                         "-m", "--interval", str(self.interval)]
+        self._command = [
+            python_executable,
+            _exe_path,
+            "-m",
+            "--interval",
+            str(self.interval),
+        ]
         self._env = os.environ.copy()
         self._env["PYTHONUNBUFFERED"] = "1"  # Ensure unbuffered output
 
@@ -121,8 +133,7 @@ class GoveeService:
             "last_update": None,
             "error": None,
         }
-        self.status_file_path = os.getenv(
-            "GOVEE_STATUS_FILE", "govee_status.json")
+        self.status_file_path = os.getenv("GOVEE_STATUS_FILE", "govee_status.json")
         self.pid_file_path = os.getenv("GOVEE_PID_FILE", "govee_service.pid")
         self.update_status("initialized")
         with open(self.pid_file_path, "w") as f:
@@ -131,7 +142,6 @@ class GoveeService:
         # Register signal handlers for graceful shutdown
         signal.signal(signal.SIGTERM, self._signal_handler)
         signal.signal(signal.SIGINT, self._signal_handler)
-
 
     def _signal_handler(self, signum, frame):
         """Handle SIGTERM and SIGINT signals for graceful shutdown."""
@@ -170,7 +180,7 @@ class GoveeService:
             bufsize=1,
             env=env,
             encoding="utf-8",
-            errors="replace"  # Replace invalid UTF-8 bytes instead of failing
+            errors="replace",  # Replace invalid UTF-8 bytes instead of failing
         )
 
         if not self.process.stdout:
@@ -191,19 +201,24 @@ class GoveeService:
     def handle_output(self, line):
         """Handle output lines from the subprocess."""
         # Skip header lines and empty lines
-        if not line or "MAC-Address/Alias" in line or "Starting continuous" in line or "Press Ctrl+C" in line or len(line) == 0:
+        if (
+            not line
+            or "MAC-Address/Alias" in line
+            or "Starting continuous" in line
+            or "Press Ctrl+C" in line
+            or len(line) == 0
+        ):
             return
 
         # Avoid duplicate processing
-        if hasattr(self, '_last_line') and self._last_line == line:
+        if hasattr(self, "_last_line") and self._last_line == line:
             return
         self._last_line = line
 
         # Process the line
         # Timestamp             MAC-Address/Alias     Device name   Temperature  Dew point  Temperature  Dew point  Rel. humidity  Abs. humidity  Steam pressure  Battery
         # 2025-10-13 06:08:47   Landing               GVH5075_496E  20.2°C       11.1°C     68.4°F       52.0°F     55.8%          9.8 g/m³      13.2 mbar       34%
-        parts = list(csv.reader([line], delimiter=' ',
-                     skipinitialspace=True))[0]
+        parts = list(csv.reader([line], delimiter=" ", skipinitialspace=True))[0]
         if len(parts) < 11:
             logger.error(f"Unexpected line format: {line}")
             return
@@ -215,16 +230,16 @@ class GoveeService:
         # Robust temperature parsing - extract only numeric part
         temp_str = parts[4].strip()
         logger.debug(
-            f"Raw temperature string: '{temp_str}' (bytes: {temp_str.encode('utf-8', errors='replace')})")
+            f"Raw temperature string: '{temp_str}' (bytes: {temp_str.encode('utf-8', errors='replace')})"
+        )
         # Use regex to extract the temperature number (handles any encoding issues)
-        temp_match = re.search(r'(-?\d+\.?\d*)', temp_str)
+        temp_match = re.search(r"(-?\d+\.?\d*)", temp_str)
         if temp_match:
             try:
                 temperature = float(temp_match.group(1))
                 logger.debug(f"Parsed temperature: {temperature}°C")
             except ValueError as e:
-                logger.error(
-                    f"Could not parse temperature from '{parts[4]}': {e}")
+                logger.error(f"Could not parse temperature from '{parts[4]}': {e}")
                 return
         else:
             logger.error(f"No temperature number found in '{parts[4]}'")
@@ -234,14 +249,13 @@ class GoveeService:
         humidity_str = parts[8].strip()
         logger.debug(f"Raw humidity string: '{humidity_str}'")
         # Use regex to extract the humidity number
-        humidity_match = re.search(r'(\d+\.?\d*)', humidity_str)
+        humidity_match = re.search(r"(\d+\.?\d*)", humidity_str)
         if humidity_match:
             try:
                 humidity = float(humidity_match.group(1))
                 logger.debug(f"Parsed humidity: {humidity}%")
             except ValueError as e:
-                logger.error(
-                    f"Could not parse humidity from '{parts[8]}': {e}")
+                logger.error(f"Could not parse humidity from '{parts[8]}': {e}")
                 return
         else:
             logger.error(f"No humidity number found in '{parts[8]}'")
@@ -249,10 +263,12 @@ class GoveeService:
         # Process the extracted values as needed
 
         logger.info(
-            f"Saving data - Timestamp: {timestamp}, Alias: {store_name}, Temperature: {temperature}°C, Humidity: {humidity}%")
+            f"Saving data - Timestamp: {timestamp}, Alias: {store_name}, Temperature: {temperature}°C, Humidity: {humidity}%"
+        )
         # Save the data to the database
         self.db_service.save_temperature_humidity(
-            timestamp, store_name, temperature, humidity)
+            timestamp, store_name, temperature, humidity
+        )
 
     def update_status(self, status: str):
         self.status["status"] = status
@@ -264,8 +280,9 @@ class GoveeService:
         # Run the govee-h5075 script in background
         try:
             logging.info(f"Polling govee devices every {self.interval} seconds")
-            self.run_subprocess(self._command, env=self._env,
-                                callback=self.handle_output)
+            self.run_subprocess(
+                self._command, env=self._env, callback=self.handle_output
+            )
         except Exception as e:
             logger.error(f"Error occurred while running Govee Service: {e}")
         logger.info("Govee Service stopped.")

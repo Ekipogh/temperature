@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional, Union
@@ -68,6 +69,23 @@ class TemperatureDaemon:
         self.last_successful_reading = None
         self.start_time = datetime.now()
 
+        try:
+            configured_flatline_window = int(
+                os.getenv("SWITCHBOT_FLATLINE_WINDOW_SIZE", "5")
+            )
+        except ValueError:
+            configured_flatline_window = 5
+            logger.warning(
+                "Invalid SWITCHBOT_FLATLINE_WINDOW_SIZE value, falling back to 5"
+            )
+
+        self.flatline_window_size = max(2, configured_flatline_window)
+        self._recent_cycle_signatures = deque(maxlen=self.flatline_window_size)
+        self._flatline_active = False
+        self._flatline_signature = None
+        self._flatline_started_at = None
+        self._flatline_error_prefix = "SwitchBot API flatline detected"
+
         self.status = {
             "status": "starting",
             "last_check": None,
@@ -86,6 +104,10 @@ class TemperatureDaemon:
             "last_rate_limit_time": None,
             "retry_interval": None,
             "update_interval": self.interval,
+            "switchbot_flatline_detected": False,
+            "switchbot_flatline_since": None,
+            "switchbot_flatline_window_size": self.flatline_window_size,
+            "switchbot_flatline_signature": None,
             "hub_connectivity": {
                 "hub_ping": None,
                 "api_connectivity": None,
@@ -240,6 +262,145 @@ class TemperatureDaemon:
         logger.info(
             f"Configured {len(self.devices)} devices: {list(self.devices.keys())}"
         )
+
+    def _build_cycle_signature(
+        self, cycle_readings: Dict[str, Dict[str, Optional[float]]]
+    ):
+        """Build a normalized cycle snapshot used for flatline detection."""
+        if not cycle_readings or len(cycle_readings) != len(self.devices):
+            return None
+
+        signature = []
+        for device_name in sorted(self.devices.keys()):
+            reading = cycle_readings.get(device_name)
+            if not reading:
+                return None
+
+            temperature = reading.get("temperature")
+            humidity = reading.get("humidity")
+            if temperature is None or humidity is None:
+                return None
+
+            try:
+                normalized_temperature = round(float(temperature), 2)
+                normalized_humidity = round(float(humidity), 2)
+            except (TypeError, ValueError):
+                return None
+
+            signature.append((normalized_temperature, normalized_humidity))
+
+        return tuple(signature)
+
+    def _activate_flatline_mode(self, signature) -> None:
+        """Enable flatline guard and surface API issue in daemon status."""
+        if self._flatline_active and self._flatline_signature == signature:
+            return
+
+        self._flatline_active = True
+        self._flatline_signature = signature
+        self._flatline_started_at = datetime.now()
+
+        signature_map = {}
+        for device_name, pair in zip(sorted(self.devices.keys()), signature):
+            signature_map[device_name] = {
+                "temperature": pair[0],
+                "humidity": pair[1],
+            }
+
+        self.status["switchbot_flatline_detected"] = True
+        self.status["switchbot_flatline_since"] = self._flatline_started_at.isoformat()
+        self.status["switchbot_flatline_signature"] = signature_map
+        self.status["error_count"] = self.status.get("error_count", 0) + 1
+        self.status["current_error"] = (
+            f"{self._flatline_error_prefix}: latest {self.flatline_window_size} cycles "
+            "returned identical temperature/humidity values across all devices. "
+            "Database writes paused until readings change."
+        )
+        logger.error(self.status["current_error"])
+
+    def _clear_flatline_mode(self) -> None:
+        """Disable flatline guard once readings change again."""
+        if not self._flatline_active:
+            return
+
+        self._flatline_active = False
+        self._flatline_signature = None
+        self._flatline_started_at = None
+
+        self.status["switchbot_flatline_detected"] = False
+        self.status["switchbot_flatline_since"] = None
+        self.status["switchbot_flatline_signature"] = None
+
+        current_error = self.status.get("current_error")
+        if isinstance(current_error, str) and current_error.startswith(
+            self._flatline_error_prefix
+        ):
+            self.status["current_error"] = None
+
+        logger.info(
+            "SwitchBot readings changed, flatline guard disabled and database writes resumed"
+        )
+
+    def _update_flatline_state(
+        self, cycle_readings: Dict[str, Dict[str, Optional[float]]]
+    ) -> bool:
+        """Track rolling cycle signatures and toggle flatline guard state."""
+        signature = self._build_cycle_signature(cycle_readings)
+
+        if signature is None:
+            self._recent_cycle_signatures.clear()
+            return self._flatline_active
+
+        self._recent_cycle_signatures.append(signature)
+
+        is_uniform_across_devices = len(set(signature)) == 1
+        has_full_window = (
+            len(self._recent_cycle_signatures) == self.flatline_window_size
+        )
+        is_identical_window = has_full_window and all(
+            past_signature == self._recent_cycle_signatures[0]
+            for past_signature in self._recent_cycle_signatures
+        )
+
+        if is_uniform_across_devices and is_identical_window:
+            self._activate_flatline_mode(signature)
+            return True
+
+        if self._flatline_active and signature != self._flatline_signature:
+            self._clear_flatline_mode()
+
+        return self._flatline_active
+
+    def _store_cycle_readings(
+        self, cycle_readings: Dict[str, Dict[str, Optional[float]]]
+    ) -> bool:
+        """Persist a cycle of readings unless flatline guard is active."""
+        flatline_active = self._update_flatline_state(cycle_readings)
+
+        if flatline_active:
+            if cycle_readings:
+                logger.warning(
+                    "SwitchBot flatline guard active, skipping database writes this cycle"
+                )
+                return True
+            return False
+
+        cycle_success = False
+        for device_name, reading in cycle_readings.items():
+            temperature = reading.get("temperature")
+            if temperature is None:
+                continue
+
+            humidity = reading.get("humidity")
+            humidity_for_storage = humidity if humidity is not None else 0
+
+            success = self.store_temperature(
+                device_name, temperature, humidity=humidity_for_storage
+            )
+            if success:
+                cycle_success = True
+
+        return cycle_success
 
     def _update_status(
         self, consecutive_failures: int = 0, successful_reading: bool = False
@@ -563,20 +724,20 @@ class TemperatureDaemon:
                         logger.info("SwitchBot connectivity: All systems healthy")
 
                 cycle_success = False
+                cycle_readings: Dict[str, Dict[str, Optional[float]]] = {}
 
                 # Only try to collect data if we have devices
                 if self.devices:
                     for device_name in self.devices.keys():
                         try:
                             temperature = self.get_temperature(device_name)
-                            humidity = self.get_humidity(device_name) or 0
+                            humidity = self.get_humidity(device_name)
 
                             if temperature is not None:
-                                success = self.store_temperature(
-                                    device_name, temperature, humidity=humidity
-                                )
-                                if success:
-                                    cycle_success = True
+                                cycle_readings[device_name] = {
+                                    "temperature": temperature,
+                                    "humidity": humidity,
+                                }
                             else:
                                 logger.warning(
                                     f"Skipping storage for {device_name} due to invalid reading"
@@ -586,6 +747,8 @@ class TemperatureDaemon:
                             logger.error(
                                 f"Unexpected error processing {device_name}: {e}"
                             )
+
+                    cycle_success = self._store_cycle_readings(cycle_readings)
                 else:
                     logger.warning("No devices available for data collection")
 
