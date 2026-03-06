@@ -37,7 +37,7 @@ USER app
 RUN python -m venv /home/app/venv
 
 # Activate virtual environment and upgrade pip
-RUN /home/app/venv/bin/pip install --upgrade pip setuptools wheel
+RUN /home/app/venv/bin/pip install --upgrade pip setuptools "wheel>=0.46.2"
 
 # Install Python dependencies
 RUN /home/app/venv/bin/pip install -r requirements.txt
