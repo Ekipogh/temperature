@@ -61,6 +61,7 @@ services:
       - BEDROOM_MAC=${BEDROOM_MAC}
       - OFFICE_MAC=${OFFICE_MAC}
       - OUTDOOR_MAC=${OUTDOOR_MAC}
+      - SWITCHBOT_HUB_IP=${SWITCHBOT_HUB_IP}  # Optional: for users with SwitchBot Hub Mini
     networks:
       - temperature_network
     depends_on:
@@ -101,6 +102,7 @@ services:
       - BEDROOM_MAC=${BEDROOM_MAC}
       - OFFICE_MAC=${OFFICE_MAC}
       - OUTDOOR_MAC=${OUTDOOR_MAC}
+      - SWITCHBOT_HUB_IP=${SWITCHBOT_HUB_IP}  # Optional: for users with SwitchBot Hub Mini
     networks:
       - temperature_network
 
