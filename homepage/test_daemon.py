@@ -393,9 +393,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         self.assertTrue(detections[4])
         self.assertTrue(self.daemon.status["switchbot_flatline_detected"])
         self.assertIsNotNone(self.daemon.status["switchbot_flatline_since"])
-        self.assertIn(
-            "flatline detected", self.daemon.status["current_error"].lower()
-        )
+        self.assertIn("flatline detected", self.daemon.status["current_error"].lower())
 
     def test_flatline_detection_skips_database_storage(self):
         """When flatline is active, daemon should skip writing to the database."""

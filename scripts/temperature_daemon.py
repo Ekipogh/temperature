@@ -354,7 +354,9 @@ class TemperatureDaemon:
         self._recent_cycle_signatures.append(signature)
 
         is_uniform_across_devices = len(set(signature)) == 1
-        has_full_window = len(self._recent_cycle_signatures) == self.flatline_window_size
+        has_full_window = (
+            len(self._recent_cycle_signatures) == self.flatline_window_size
+        )
         is_identical_window = has_full_window and all(
             past_signature == self._recent_cycle_signatures[0]
             for past_signature in self._recent_cycle_signatures

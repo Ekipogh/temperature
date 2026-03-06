@@ -1,7 +1,8 @@
+import logging
 import os
 import random
-import logging
 from typing import Dict, Optional
+
 from switchbot import SwitchBot
 
 logger = logging.getLogger(__name__)
@@ -54,8 +55,14 @@ class SwitchBotService:
         except Exception as e:
             error_str = str(e).lower()
             # Handle authentication errors by resetting connection
-            if "401" in str(e) or "authentication" in error_str or "unauthorized" in error_str:
-                logger.warning(f"Authentication error getting temperature from {mac_address}, resetting connection: {e}")
+            if (
+                "401" in str(e)
+                or "authentication" in error_str
+                or "unauthorized" in error_str
+            ):
+                logger.warning(
+                    f"Authentication error getting temperature from {mac_address}, resetting connection: {e}"
+                )
                 self._reset_connection()
                 # Try once more with fresh connection
                 try:
@@ -67,7 +74,9 @@ class SwitchBotService:
                     temperature = float(temp_value)
                     return temperature
                 except Exception as retry_e:
-                    logger.error(f"Retry failed for temperature from {mac_address}: {retry_e}")
+                    logger.error(
+                        f"Retry failed for temperature from {mac_address}: {retry_e}"
+                    )
                     return None
             else:
                 logger.error(f"Error getting temperature from {mac_address}: {e}")
@@ -86,8 +95,14 @@ class SwitchBotService:
         except Exception as e:
             error_str = str(e).lower()
             # Handle authentication errors by resetting connection
-            if "401" in str(e) or "authentication" in error_str or "unauthorized" in error_str:
-                logger.warning(f"Authentication error getting humidity from {mac_address}, resetting connection: {e}")
+            if (
+                "401" in str(e)
+                or "authentication" in error_str
+                or "unauthorized" in error_str
+            ):
+                logger.warning(
+                    f"Authentication error getting humidity from {mac_address}, resetting connection: {e}"
+                )
                 self._reset_connection()
                 # Try once more with fresh connection
                 try:
@@ -99,7 +114,9 @@ class SwitchBotService:
                     humidity = float(humidity_value)
                     return humidity
                 except Exception as retry_e:
-                    logger.error(f"Retry failed for humidity from {mac_address}: {retry_e}")
+                    logger.error(
+                        f"Retry failed for humidity from {mac_address}: {retry_e}"
+                    )
                     return None
             else:
                 logger.error(f"Error getting humidity from {mac_address}: {e}")
@@ -114,8 +131,14 @@ class SwitchBotService:
         except Exception as e:
             error_str = str(e).lower()
             # Handle authentication errors by resetting connection
-            if "401" in str(e) or "authentication" in error_str or "unauthorized" in error_str:
-                logger.warning(f"Authentication error getting device status from {mac_address}, resetting connection: {e}")
+            if (
+                "401" in str(e)
+                or "authentication" in error_str
+                or "unauthorized" in error_str
+            ):
+                logger.warning(
+                    f"Authentication error getting device status from {mac_address}, resetting connection: {e}"
+                )
                 self._reset_connection()
                 # Try once more with fresh connection
                 try:
@@ -123,7 +146,9 @@ class SwitchBotService:
                     status = device.status()
                     return status
                 except Exception as retry_e:
-                    logger.error(f"Retry failed for device status from {mac_address}: {retry_e}")
+                    logger.error(
+                        f"Retry failed for device status from {mac_address}: {retry_e}"
+                    )
                     return None
             else:
                 logger.error(f"Error getting status from {mac_address}: {e}")
