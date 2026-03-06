@@ -278,6 +278,15 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
             for device_name in self.daemon.devices.keys()
         }
 
+    def _mixed_cycle_readings(self) -> dict:
+        """Create a realistic fixed snapshot with different values per device."""
+        return {
+            "living_room_thermometer": {"temperature": 19.5, "humidity": 49.0},
+            "bedroom_thermometer": {"temperature": 20.1, "humidity": 47.0},
+            "office_thermometer": {"temperature": 23.2, "humidity": 44.0},
+            "outdoor_thermometer": {"temperature": 8.3, "humidity": 80.0},
+        }
+
     def test_get_temperature_success(self):
         """Test successful temperature reading."""
         temperature = self.daemon.get_temperature("living_room_thermometer")
@@ -382,8 +391,8 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
             self.assertEqual(temp_record.location, "Unknown")
 
     def test_flatline_detection_activates_after_five_identical_cycles(self):
-        """Flatline detection should trigger after 5 identical uniform cycles."""
-        cycle_readings = self._uniform_cycle_readings(22.5, 60.0)
+        """Flatline detection should trigger for repeated per-device snapshots."""
+        cycle_readings = self._mixed_cycle_readings()
 
         detections = []
         for _ in range(5):
@@ -397,7 +406,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
 
     def test_flatline_detection_skips_database_storage(self):
         """When flatline is active, daemon should skip writing to the database."""
-        cycle_readings = self._uniform_cycle_readings(22.5, 60.0)
+        cycle_readings = self._mixed_cycle_readings()
 
         for _ in range(5):
             self.daemon._update_flatline_state(cycle_readings)
@@ -410,7 +419,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
 
     def test_flatline_detection_resumes_storage_when_values_change(self):
         """Daemon should resume DB writes and clear error after readings change."""
-        flat_cycle = self._uniform_cycle_readings(22.5, 60.0)
+        flat_cycle = self._mixed_cycle_readings()
 
         for _ in range(5):
             self.daemon._update_flatline_state(flat_cycle)
@@ -418,7 +427,13 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         self.daemon._store_cycle_readings(flat_cycle)
         self.assertEqual(Temperature.objects.count(), 0)
 
-        changed_cycle = self._uniform_cycle_readings(22.9, 61.0)
+        changed_cycle = {
+            **flat_cycle,
+            "office_thermometer": {
+                "temperature": 23.4,
+                "humidity": 44.0,
+            },
+        }
         cycle_success = self.daemon._store_cycle_readings(changed_cycle)
 
         self.assertTrue(cycle_success)

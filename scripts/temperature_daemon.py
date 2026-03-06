@@ -313,7 +313,7 @@ class TemperatureDaemon:
         self.status["error_count"] = self.status.get("error_count", 0) + 1
         self.status["current_error"] = (
             f"{self._flatline_error_prefix}: latest {self.flatline_window_size} cycles "
-            "returned identical temperature/humidity values across all devices. "
+            "returned an identical per-device temperature/humidity snapshot. "
             "Database writes paused until readings change."
         )
         logger.error(self.status["current_error"])
@@ -353,7 +353,6 @@ class TemperatureDaemon:
 
         self._recent_cycle_signatures.append(signature)
 
-        is_uniform_across_devices = len(set(signature)) == 1
         has_full_window = (
             len(self._recent_cycle_signatures) == self.flatline_window_size
         )
@@ -362,7 +361,7 @@ class TemperatureDaemon:
             for past_signature in self._recent_cycle_signatures
         )
 
-        if is_uniform_across_devices and is_identical_window:
+        if is_identical_window:
             self._activate_flatline_mode(signature)
             return True
 
