@@ -1,5 +1,5 @@
 # Core Django and web framework
-Django>=5.2.12
+Django>=5.2.12,<6.0  # Stay on secure 5.2 line
 sqlparse>=0.5.4  # Security: CVE fix
 
 # WSGI server for production
@@ -28,9 +28,11 @@ safety
 # Govee Service dependencies
 bleak
 
-Authlib>=1.6.5
+Authlib>=1.6.6  # Security: CVE-2025-68158
 
 # Security updates for transitive dependencies
 urllib3>=2.6.0
 sqlparse>=0.5.4
 filelock>=3.20.1
+marshmallow>=4.1.2  # Security: CVE-2025-68480
+wheel>=0.46.2  # Security: CVE-2026-24049
