@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
@@ -254,6 +255,76 @@ class TemperatureViewTests(TestCase):
 
         # Old data should not be included
         self.assertNotIn("Test Location", data)
+
+
+class DaemonStatusViewTests(TestCase):
+    """Test daemon status API payload normalization and monitoring fields."""
+
+    def setUp(self):
+        self.client = Client()
+
+    def _write_status_file(self, payload: dict) -> str:
+        temp_status_file = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        )
+        with temp_status_file as status_file:
+            json.dump(payload, status_file)
+
+        self.addCleanup(
+            lambda: os.path.exists(temp_status_file.name)
+            and os.unlink(temp_status_file.name)
+        )
+        return temp_status_file.name
+
+    def test_daemon_status_api_includes_ping_and_flatline_fields(self):
+        """API should surface explicit ping/flatline fields from daemon status."""
+        status_file = self._write_status_file(
+            {
+                "running": True,
+                "last_update": timezone.now().isoformat(),
+                "update_interval": 600,
+                "switchbot_flatline_detected": True,
+                "switchbot_hub_ping": False,
+            }
+        )
+
+        with patch.dict(os.environ, {"DAEMON_STATUS_FILE": status_file}):
+            response = self.client.get(reverse("daemon_status"))
+
+        self.assertEqual(response.status_code, 200)
+
+        payload = json.loads(response.content)
+        self.assertEqual(payload["status"], "active")
+        self.assertTrue(payload["switchbot_flatline_detected"])
+        self.assertFalse(payload["switchbot_hub_ping"])
+        self.assertFalse(payload["hub_connectivity"]["hub_ping"])
+
+    def test_daemon_status_api_normalizes_legacy_hub_connectivity_only_payload(self):
+        """Legacy payloads with nested hub connectivity should map to top-level ping."""
+        status_file = self._write_status_file(
+            {
+                "running": True,
+                "last_update": timezone.now().isoformat(),
+                "update_interval": 600,
+                "hub_connectivity": {
+                    "hub_ping": True,
+                    "api_connectivity": True,
+                    "overall_healthy": True,
+                    "last_check": timezone.now().isoformat(),
+                },
+            }
+        )
+
+        with patch.dict(os.environ, {"DAEMON_STATUS_FILE": status_file}):
+            response = self.client.get(reverse("daemon_status"))
+
+        self.assertEqual(response.status_code, 200)
+
+        payload = json.loads(response.content)
+        self.assertEqual(payload["status"], "active")
+        self.assertTrue(payload["switchbot_hub_ping"])
+        self.assertIsNone(payload["switchbot_flatline_detected"])
+        self.assertTrue(payload["hub_connectivity"]["hub_ping"])
 
 
 class FetchNewDataTests(TestCase):

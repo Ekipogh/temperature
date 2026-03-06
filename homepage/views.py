@@ -84,7 +84,56 @@ def get_daemon_status():
         "status": "unknown",
         "last_update": None,
         "error": "Status file not found",
+        "switchbot_flatline_detected": None,
+        "switchbot_hub_ping": None,
+        "hub_connectivity": {
+            "hub_ping": None,
+            "api_connectivity": None,
+            "overall_healthy": None,
+            "last_check": None,
+        },
     }
+
+    def normalize_status_fields(status_data: dict) -> dict:
+        """Ensure daemon status payload always exposes flatline and ping fields."""
+        normalized_status = dict(status_data)
+
+        connectivity = normalized_status.get("hub_connectivity")
+        if not isinstance(connectivity, dict):
+            connectivity = {}
+
+        hub_ping = normalized_status.get("switchbot_hub_ping")
+        if hub_ping is None:
+            hub_ping = connectivity.get("hub_ping")
+
+        api_connectivity = normalized_status.get("switchbot_api_connectivity")
+        if api_connectivity is None:
+            api_connectivity = connectivity.get("api_connectivity")
+
+        overall_connectivity = normalized_status.get("switchbot_overall_connectivity")
+        if overall_connectivity is None:
+            overall_connectivity = connectivity.get("overall_healthy")
+
+        connectivity_last_check = normalized_status.get(
+            "switchbot_connectivity_last_check"
+        )
+        if connectivity_last_check is None:
+            connectivity_last_check = connectivity.get("last_check")
+
+        normalized_status.setdefault("switchbot_flatline_detected", None)
+        normalized_status["switchbot_hub_ping"] = hub_ping
+        normalized_status["switchbot_api_connectivity"] = api_connectivity
+        normalized_status["switchbot_overall_connectivity"] = overall_connectivity
+        normalized_status["switchbot_connectivity_last_check"] = connectivity_last_check
+
+        normalized_status["hub_connectivity"] = {
+            "hub_ping": hub_ping,
+            "api_connectivity": api_connectivity,
+            "overall_healthy": overall_connectivity,
+            "last_check": connectivity_last_check,
+        }
+
+        return normalized_status
 
     try:
         if not status_file.exists():
@@ -92,6 +141,8 @@ def get_daemon_status():
 
         with open(status_file, "r", encoding="utf-8") as f:
             status_data = json.load(f)
+
+        status_data = normalize_status_fields(status_data)
 
         # Check if the status is recent (within last 5 minutes)
         if status_data.get("last_update"):
@@ -125,17 +176,19 @@ def get_daemon_status():
         return status_data
 
     except json.JSONDecodeError as e:
-        return {
+        error_status = {
             "running": False,
             "status": "error",
             "error": f"Invalid status file format: {e}",
         }
+        return normalize_status_fields(error_status)
     except Exception as e:
-        return {
+        error_status = {
             "running": False,
             "status": "error",
             "error": f"Error reading status: {e}",
         }
+        return normalize_status_fields(error_status)
 
 
 def get_govee_status() -> dict:
