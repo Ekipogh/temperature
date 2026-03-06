@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
     git \
     build-essential \
     curl \
+    iputils-ping \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
