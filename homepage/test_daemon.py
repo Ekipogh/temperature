@@ -268,6 +268,16 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         self.django_setup_patcher.stop()
         super().tearDown()
 
+    def _uniform_cycle_readings(self, temperature: float, humidity: float) -> dict:
+        """Create identical readings for all configured devices."""
+        return {
+            device_name: {
+                "temperature": temperature,
+                "humidity": humidity,
+            }
+            for device_name in self.daemon.devices.keys()
+        }
+
     def test_get_temperature_success(self):
         """Test successful temperature reading."""
         temperature = self.daemon.get_temperature("living_room_thermometer")
@@ -370,6 +380,53 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         self.assertIsNotNone(temp_record)
         if temp_record:
             self.assertEqual(temp_record.location, "Unknown")
+
+    def test_flatline_detection_activates_after_five_identical_cycles(self):
+        """Flatline detection should trigger after 5 identical uniform cycles."""
+        cycle_readings = self._uniform_cycle_readings(22.5, 60.0)
+
+        detections = []
+        for _ in range(5):
+            detections.append(self.daemon._update_flatline_state(cycle_readings))
+
+        self.assertEqual(detections[:4], [False, False, False, False])
+        self.assertTrue(detections[4])
+        self.assertTrue(self.daemon.status["switchbot_flatline_detected"])
+        self.assertIsNotNone(self.daemon.status["switchbot_flatline_since"])
+        self.assertIn(
+            "flatline detected", self.daemon.status["current_error"].lower()
+        )
+
+    def test_flatline_detection_skips_database_storage(self):
+        """When flatline is active, daemon should skip writing to the database."""
+        cycle_readings = self._uniform_cycle_readings(22.5, 60.0)
+
+        for _ in range(5):
+            self.daemon._update_flatline_state(cycle_readings)
+
+        cycle_success = self.daemon._store_cycle_readings(cycle_readings)
+
+        self.assertTrue(cycle_success)
+        self.assertTrue(self.daemon.status["switchbot_flatline_detected"])
+        self.assertEqual(Temperature.objects.count(), 0)
+
+    def test_flatline_detection_resumes_storage_when_values_change(self):
+        """Daemon should resume DB writes and clear error after readings change."""
+        flat_cycle = self._uniform_cycle_readings(22.5, 60.0)
+
+        for _ in range(5):
+            self.daemon._update_flatline_state(flat_cycle)
+
+        self.daemon._store_cycle_readings(flat_cycle)
+        self.assertEqual(Temperature.objects.count(), 0)
+
+        changed_cycle = self._uniform_cycle_readings(22.9, 61.0)
+        cycle_success = self.daemon._store_cycle_readings(changed_cycle)
+
+        self.assertTrue(cycle_success)
+        self.assertFalse(self.daemon.status["switchbot_flatline_detected"])
+        self.assertIsNone(self.daemon.status["current_error"])
+        self.assertEqual(Temperature.objects.count(), len(self.daemon.devices))
 
 
 class TemperatureDaemonMainLoopTests(TemperatureDaemonTestCase):
