@@ -108,6 +108,10 @@ class TemperatureDaemon:
             "switchbot_flatline_since": None,
             "switchbot_flatline_window_size": self.flatline_window_size,
             "switchbot_flatline_signature": None,
+            "switchbot_hub_ping": None,
+            "switchbot_api_connectivity": None,
+            "switchbot_overall_connectivity": None,
+            "switchbot_connectivity_last_check": None,
             "hub_connectivity": {
                 "hub_ping": None,
                 "api_connectivity": None,
@@ -705,12 +709,28 @@ class TemperatureDaemon:
                 if self.iteration_counter == 1 or self.iteration_counter % 5 == 0:
                     logger.info("Performing SwitchBot connectivity checks...")
                     connectivity_results = self._perform_connectivity_checks()
+                    connectivity_checked_at = datetime.now().isoformat()
 
                     # Update status with connectivity information
                     self.status["hub_connectivity"].update(connectivity_results)
                     self.status["hub_connectivity"][
                         "last_check"
-                    ] = datetime.now().isoformat()
+                    ] = connectivity_checked_at
+
+                    # Mirror connectivity state at the top-level status payload.
+                    # This keeps dashboard consumers simple and backward-compatible.
+                    self.status["switchbot_hub_ping"] = connectivity_results.get(
+                        "hub_ping"
+                    )
+                    self.status["switchbot_api_connectivity"] = (
+                        connectivity_results.get("api_connectivity")
+                    )
+                    self.status["switchbot_overall_connectivity"] = (
+                        connectivity_results.get("overall_healthy")
+                    )
+                    self.status["switchbot_connectivity_last_check"] = (
+                        connectivity_checked_at
+                    )
 
                     # Log connectivity status
                     if not connectivity_results["overall_healthy"]:

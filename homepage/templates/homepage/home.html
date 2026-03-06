@@ -85,15 +85,13 @@
                         <div class="d-flex flex-column gap-2">
                             <!-- Daemon Status Indicator -->
                             <div class="d-flex align-items-center">
-                                <span class="badge me-2" v-bind:class="{
-                                    'bg-success': daemonStatus.status === 'active',
-                                    'bg-warning': daemonStatus.status === 'stale',
-                                    'bg-danger': daemonStatus.status === 'stopped' || daemonStatus.status === 'error' || daemonStatus.status === 'unknown'
-                                    }">
+                                <span class="badge me-2" :class="getDaemonBadgeClass()">
                                     <i class="fas fa-circle me-1" style="font-size: 0.6em;"></i>
                                     <a href="/daemon/" class="text-decoration-none text-light me-3" title="View Daemon Details">
                                         Daemon
                                         [[ daemonStatus.status || 'unknown' ]]
+                                        | Flatline: [[ getFlatlineStatusLabel(daemonStatus) ]]
+                                        | Ping: [[ getPingStatusLabel(daemonStatus) ]]
                                     </a>
                                     </span>
                                     <small class="text-muted" v-if="daemonStatus.last_update" style="font-size: 0.75em;">
@@ -276,6 +274,70 @@
                 const getDeviceDetailUrl = (location) => {
                     const deviceName = location.toLowerCase().replace(/\s+/g, '-');
                     return `/device/${deviceName}/`;
+                };
+
+                const getHubPingValue = (status) => {
+                    if (!status || typeof status !== 'object') {
+                        return null;
+                    }
+
+                    if (typeof status.switchbot_hub_ping === 'boolean') {
+                        return status.switchbot_hub_ping;
+                    }
+
+                    const nestedHubPing = status.hub_connectivity?.hub_ping;
+                    if (typeof nestedHubPing === 'boolean') {
+                        return nestedHubPing;
+                    }
+
+                    return null;
+                };
+
+                const getFlatlineStatusLabel = (status) => {
+                    if (status?.switchbot_flatline_detected === true) {
+                        return 'detected';
+                    }
+
+                    if (status?.switchbot_flatline_detected === false) {
+                        return 'clear';
+                    }
+
+                    return 'unknown';
+                };
+
+                const getPingStatusLabel = (status) => {
+                    const hubPing = getHubPingValue(status);
+
+                    if (hubPing === true) {
+                        return 'ok';
+                    }
+
+                    if (hubPing === false) {
+                        return 'down';
+                    }
+
+                    return 'unknown';
+                };
+
+                const getDaemonBadgeClass = () => {
+                    if (daemonStatus.value?.switchbot_flatline_detected === true) {
+                        return 'bg-danger';
+                    }
+
+                    if (daemonStatus.value?.status === 'active') {
+                        const hubPing = getHubPingValue(daemonStatus.value);
+                        if (hubPing === false) {
+                            return 'bg-warning';
+                        }
+
+                        return 'bg-success';
+                    }
+
+                    if (daemonStatus.value?.status === 'stale') {
+                        return 'bg-warning';
+                    }
+
+                    return 'bg-danger';
                 };
 
                 const getTemperatureColor = (temp) => {
@@ -746,6 +808,9 @@
                     getLocationIcon,
                     getCardClass,
                     getDeviceDetailUrl,
+                    getDaemonBadgeClass,
+                    getFlatlineStatusLabel,
+                    getPingStatusLabel,
                     getTemperatureColor,
                     formatTimestamp,
                     formatTime,
