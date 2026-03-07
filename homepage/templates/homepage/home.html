@@ -59,6 +59,173 @@
             padding: 20px;
             color: #dc3545;
         }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .status-stack {
+            display: grid;
+            gap: 0.45rem;
+            min-width: min(100%, 390px);
+        }
+        .status-widget {
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            padding: 0.35rem 0.6rem;
+            border-radius: 10px;
+            border: 1px solid var(--bs-border-color);
+            background: var(--bs-tertiary-bg);
+            color: var(--bs-body-color);
+            line-height: 1.15;
+            min-height: 44px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .status-widget.status-link:hover {
+            border-color: var(--bs-primary);
+            box-shadow: 0 2px 8px rgba(13, 110, 253, 0.18);
+        }
+        .status-widget-main {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+        .status-widget-title {
+            font-size: 0.82rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+        }
+        .status-chip {
+            border-radius: 999px;
+            padding: 0.12rem 0.55rem;
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }
+        .status-chip-success {
+            background: rgba(25, 135, 84, 0.18);
+            color: #0f6a42;
+        }
+        .status-chip-warning {
+            background: rgba(255, 193, 7, 0.26);
+            color: #7a5b00;
+        }
+        .status-chip-danger {
+            background: rgba(220, 53, 69, 0.2);
+            color: #8f1f2d;
+        }
+        .status-widget-meta {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.73rem;
+            color: var(--bs-secondary-color);
+            white-space: nowrap;
+        }
+        .status-widget-meta .status-separator {
+            opacity: 0.45;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            flex-shrink: 0;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+        }
+        .status-dot-success {
+            background: #198754;
+        }
+        .status-dot-warning {
+            background: #ffc107;
+        }
+        .status-dot-danger {
+            background: #dc3545;
+        }
+        .refresh-widget-btn {
+            display: inline-flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 0.15rem;
+            min-height: 44px;
+            min-width: 154px;
+            padding: 0.35rem 0.85rem;
+            border-radius: 10px;
+            border: 1px solid rgba(13, 110, 253, 0.45);
+            background: linear-gradient(180deg, rgba(13, 110, 253, 0.2), rgba(13, 110, 253, 0.11));
+            color: #0d6efd;
+            line-height: 1.1;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+        }
+        .refresh-widget-btn:hover:not(:disabled) {
+            border-color: #0d6efd;
+            box-shadow: 0 2px 10px rgba(13, 110, 253, 0.24);
+            transform: translateY(-1px);
+        }
+        .refresh-widget-btn:disabled {
+            opacity: 0.72;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .refresh-widget-main {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-size: 0.84rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            white-space: nowrap;
+        }
+        .refresh-widget-sub {
+            font-size: 0.72rem;
+            color: var(--bs-secondary-color);
+            white-space: nowrap;
+        }
+        [data-bs-theme='dark'] .refresh-widget-btn {
+            border-color: rgba(141, 184, 255, 0.55);
+            background: linear-gradient(180deg, rgba(49, 123, 255, 0.28), rgba(49, 123, 255, 0.16));
+            color: #9cc1ff;
+        }
+        [data-bs-theme='dark'] .refresh-widget-sub {
+            color: rgba(245, 247, 255, 0.74);
+        }
+        [data-bs-theme='dark'] .status-chip-success {
+            color: #84e3b1;
+        }
+        [data-bs-theme='dark'] .status-chip-warning {
+            color: #ffe08a;
+        }
+        [data-bs-theme='dark'] .status-chip-danger {
+            color: #ff9ca8;
+        }
+        @media (max-width: 991.98px) {
+            .header-actions {
+                justify-content: flex-start;
+            }
+            .status-stack {
+                min-width: 100%;
+            }
+            .status-widget {
+                flex-wrap: wrap;
+            }
+            .status-widget-meta {
+                width: 100%;
+                margin-left: 0;
+                padding-left: 0.95rem;
+            }
+            .refresh-widget-btn {
+                min-width: 136px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -66,65 +233,68 @@
         <!-- Header -->
         <div class="row mb-4">
             <div class="col-12">
-                <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
                     <div>
                         <h1 class="mb-0"><i class="fas fa-thermometer-half me-2"></i>Temperature Dashboard</h1>
                         <p class="text-muted">Real-time monitoring of temperature and humidity</p>
                     </div>
-                    <div class="d-flex align-items-center gap-3">
+                    <div class="header-actions">
                         {% comment %} <!-- Device Management Link -->
                         <a href="{% url 'manage_devices' %}" class="btn btn-outline-secondary btn-sm" title="Manage Devices">
                             <i class="fas fa-cog me-1"></i>Manage Devices
                         </a> {% endcomment %}
                         <!-- Theme Switcher -->
-                         <a href="#" id="theme-toggle" class="btn btn-outline-secondary btn-sm" title="Toggle Theme" @click.prevent="switchTheme">
+                        <a href="#" id="theme-toggle" class="btn btn-outline-secondary btn-sm" title="Toggle Theme" @click.prevent="switchTheme">
                             <i class="fas fa-adjust"></i>
                         </a>
 
-                        <!-- Status Indicators (Vertical Stack) -->
-                        <div class="d-flex flex-column gap-2">
-                            <!-- Daemon Status Indicator -->
-                            <div class="d-flex align-items-center">
-                                <span class="badge me-2" :class="getDaemonBadgeClass()">
-                                    <i class="fas fa-circle me-1" style="font-size: 0.6em;"></i>
-                                    <a href="/daemon/" class="text-decoration-none text-light me-3" title="View Daemon Details">
-                                        Daemon
+                        <!-- Status Widgets -->
+                        <div class="status-stack">
+                            <a
+                                href="/daemon/"
+                                class="status-widget status-link text-decoration-none"
+                                title="View Daemon Details"
+                            >
+                                <span class="status-dot" :class="`status-dot-${getDaemonStatusTone()}`"></span>
+                                <div class="status-widget-main">
+                                    <span class="status-widget-title">Daemon</span>
+                                    <span class="status-chip" :class="`status-chip-${getDaemonStatusTone()}`">
                                         [[ daemonStatus.status || 'unknown' ]]
-                                        | Flatline: [[ getFlatlineStatusLabel(daemonStatus) ]]
-                                        | Ping: [[ getPingStatusLabel(daemonStatus) ]]
-                                    </a>
                                     </span>
-                                    <small class="text-muted" v-if="daemonStatus.last_update" style="font-size: 0.75em;">
-                                        Updated: [[ formatTime(daemonStatus.last_update) ]]
-                                </small>
-                            </div>
+                                </div>
+                                <div class="status-widget-meta">
+                                    <span>Flatline [[ getFlatlineStatusLabel(daemonStatus) ]]</span>
+                                    <span class="status-separator">|</span>
+                                    <span>Ping [[ getPingStatusLabel(daemonStatus) ]]</span>
+                                    <template v-if="daemonStatus.last_update">
+                                        <span class="status-separator">|</span>
+                                        <span>[[ formatTime(daemonStatus.last_update) ]]</span>
+                                    </template>
+                                </div>
+                            </a>
 
-                            <!-- Govee Status Indicator -->
-                            <div class="d-flex align-items-center">
-                                <span class="badge me-2" v-bind:class="{
-                                    'bg-success': goveeStatus.status === 'running',
-                                    'bg-warning': goveeStatus.status === 'initialized',
-                                    'bg-danger': goveeStatus.status === 'stopped' || goveeStatus.status === 'error' || goveeStatus.status === 'unknown'
-                                    }">
-                                    <i class="fas fa-circle me-1" style="font-size: 0.6em;"></i>
-                                    <span class="text-light me-3" title="Govee Status">
-                                        Govee
+                            <div class="status-widget" title="Govee Status">
+                                <span class="status-dot" :class="`status-dot-${getGoveeStatusTone()}`"></span>
+                                <div class="status-widget-main">
+                                    <span class="status-widget-title">Govee</span>
+                                    <span class="status-chip" :class="`status-chip-${getGoveeStatusTone()}`">
                                         [[ goveeStatus.status || 'unknown' ]]
                                     </span>
-                                </span>
-                                <small class="text-muted" v-if="goveeStatus.last_update" style="font-size: 0.75em;">
-                                    Updated: [[ formatTime(goveeStatus.last_update) ]]
-                                </small>
+                                </div>
+                                <div class="status-widget-meta">
+                                    <span v-if="goveeStatus.last_update">[[ formatTime(goveeStatus.last_update) ]]</span>
+                                    <span v-else>Never updated</span>
+                                </div>
                             </div>
                         </div>
 
-                        <button v-on:click="refreshData" v-bind:disabled="loading" class="btn btn-primary">
-                            <i class="fas fa-sync-alt" v-bind:class="{'fa-spin': loading}"></i>
-                            <span v-if="loading">Refreshing...</span>
-                            <span v-else> Manual Refresh</span>
-                            <small class="d-block" style="font-size: 0.75em; opacity: 0.8;">
-                                Auto: [[ formatCounter(reload_counter) ]]
-                            </small>
+                        <button type="button" v-on:click="refreshData" v-bind:disabled="loading" class="refresh-widget-btn">
+                            <span class="refresh-widget-main">
+                                <i class="fas fa-sync-alt" v-bind:class="{'fa-spin': loading}"></i>
+                                <span v-if="loading">Refreshing...</span>
+                                <span v-else>Manual Refresh</span>
+                            </span>
+                            <span class="refresh-widget-sub">Auto [[ formatCounter(reload_counter) ]]</span>
                         </button>
                     </div>
                 </div>
@@ -319,25 +489,37 @@
                     return 'unknown';
                 };
 
-                const getDaemonBadgeClass = () => {
+                const getDaemonStatusTone = () => {
                     if (daemonStatus.value?.switchbot_flatline_detected === true) {
-                        return 'bg-danger';
+                        return 'danger';
                     }
 
                     if (daemonStatus.value?.status === 'active') {
                         const hubPing = getHubPingValue(daemonStatus.value);
                         if (hubPing === false) {
-                            return 'bg-warning';
+                            return 'warning';
                         }
 
-                        return 'bg-success';
+                        return 'success';
                     }
 
                     if (daemonStatus.value?.status === 'stale') {
-                        return 'bg-warning';
+                        return 'warning';
                     }
 
-                    return 'bg-danger';
+                    return 'danger';
+                };
+
+                const getGoveeStatusTone = () => {
+                    if (goveeStatus.value?.status === 'running') {
+                        return 'success';
+                    }
+
+                    if (goveeStatus.value?.status === 'initialized') {
+                        return 'warning';
+                    }
+
+                    return 'danger';
                 };
 
                 const getTemperatureColor = (temp) => {
@@ -808,7 +990,8 @@
                     getLocationIcon,
                     getCardClass,
                     getDeviceDetailUrl,
-                    getDaemonBadgeClass,
+                    getDaemonStatusTone,
+                    getGoveeStatusTone,
                     getFlatlineStatusLabel,
                     getPingStatusLabel,
                     getTemperatureColor,
