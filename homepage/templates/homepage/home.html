@@ -285,21 +285,29 @@
                                 <a
                                     href="/daemon/"
                                     class="status-widget status-link text-decoration-none"
-                                    title="View Daemon Details"
+                                    title="View Switchbot Daemon Details"
                                 >
                                     <span class="status-dot" :class="`status-dot-${getDaemonStatusTone()}`"></span>
                                     <div class="status-widget-main">
-                                        <span class="status-widget-title">Daemon</span>
+                                        <span class="status-widget-title">SwitchBot</span>
                                         <span class="status-chip" :class="`status-chip-${getDaemonStatusTone()}`">
                                             [[ daemonStatus.status || 'unknown' ]]
                                         </span>
                                     </div>
                                     <div class="status-widget-meta">
-                                        <span>Flatline [[ getFlatlineStatusLabel(daemonStatus) ]]</span>
-                                        <span class="status-separator">|</span>
-                                        <span>Ping [[ getPingStatusLabel(daemonStatus) ]]</span>
+                                        <template v-if="getFlatlineStatusLabel(daemonStatus) === 'detected'">
+                                            <span>Flatline [[ getFlatlineStatusLabel(daemonStatus) ]]</span>
+                                        </template>
+                                        <template v-if="getPingStatusLabel(daemonStatus) === 'down'">
+                                            <template v-if="getFlatlineStatusLabel(daemonStatus) === 'detected'">
+                                                <span class="status-separator">|</span>
+                                            </template>
+                                            <span>Ping [[ getPingStatusLabel(daemonStatus) ]]</span>
+                                        </template>
                                         <template v-if="daemonStatus.last_update">
-                                            <span class="status-separator">|</span>
+                                            <template v-if="getFlatlineStatusLabel(daemonStatus) === 'detected' || getPingStatusLabel(daemonStatus) === 'down'">
+                                                <span class="status-separator">|</span>
+                                            </template>
                                             <span>[[ formatTime(daemonStatus.last_update) ]]</span>
                                         </template>
                                     </div>
