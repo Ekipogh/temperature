@@ -74,9 +74,12 @@ class Temperature(models.Model):
 class Device(models.Model):
     """Simple device configuration model."""
 
+    IDENTIFIER_REQUIRED_DEVICE_TYPES = ["switchbot", "govee", "ruuvi"]
+
     DEVICE_TYPES = [
         ("switchbot", "SwitchBot Meter"),
         ("govee", "Govee Thermometer"),
+        ("ruuvi", "Ruuvi Sensor"),
         ("manual", "Manual Entry"),
     ]
 
@@ -95,7 +98,7 @@ class Device(models.Model):
         blank=True,
         null=True,
         unique=True,
-        help_text="Device MAC address or identifier (required for SwitchBot/Govee devices)",
+        help_text="BLE MAC address or device identifier (required for SwitchBot, Govee, and Ruuvi devices)",
     )
     is_active = models.BooleanField(
         default=True, help_text="Whether to monitor this device"
@@ -117,9 +120,9 @@ class Device(models.Model):
         if self.mac_address:
             # Simple MAC address cleanup - remove spaces and convert to uppercase
             self.mac_address = self.mac_address.replace(" ", "").upper()
-        elif self.device_type in ["switchbot", "govee"]:
+        elif self.device_type in self.IDENTIFIER_REQUIRED_DEVICE_TYPES:
             raise ValidationError(
-                "MAC address is required for SwitchBot and Govee devices."
+                "A device identifier is required for SwitchBot, Govee, and Ruuvi devices."
             )
 
     def save(self, *args, **kwargs):

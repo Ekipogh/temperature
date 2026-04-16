@@ -69,10 +69,12 @@
             max-width: 100%;
         }
         .status-stack {
-            display: grid;
+            display: flex;
+            align-items: stretch;
             gap: 0.45rem;
             min-width: 0;
-            flex: 1 1 390px;
+            flex: 1 1 auto;
+            flex-wrap: nowrap;
         }
         .status-controls {
             display: flex;
@@ -108,12 +110,14 @@
             gap: 0.45rem;
             flex-wrap: wrap;
             min-width: 0;
+            flex: 1 1 auto;
         }
-        .status-widget-title {
-            font-size: 0.82rem;
-            font-weight: 600;
-            letter-spacing: 0.01em;
-            white-space: nowrap;
+        .status-widget-icon {
+            width: 18px;
+            height: 18px;
+            object-fit: contain;
+            flex-shrink: 0;
+            display: block;
         }
         .status-chip {
             border-radius: 999px;
@@ -230,6 +234,7 @@
             .status-stack {
                 min-width: 100%;
                 flex-basis: 100%;
+                flex-wrap: wrap;
             }
             .status-controls {
                 width: 100%;
@@ -255,6 +260,7 @@
             }
             .status-stack {
                 flex-basis: 100%;
+                flex-wrap: wrap;
             }
         }
     </style>
@@ -289,7 +295,7 @@
                                 >
                                     <span class="status-dot" :class="`status-dot-${getDaemonStatusTone()}`"></span>
                                     <div class="status-widget-main">
-                                        <span class="status-widget-title">SwitchBot</span>
+                                        <img src="{% static 'homepage/icons/switchbot.png' %}" alt="SwitchBot" class="status-widget-icon">
                                         <span class="status-chip" :class="`status-chip-${getDaemonStatusTone()}`">
                                             [[ daemonStatus.status || 'unknown' ]]
                                         </span>
@@ -316,7 +322,7 @@
                                 <div class="status-widget" title="Govee Status">
                                     <span class="status-dot" :class="`status-dot-${getGoveeStatusTone()}`"></span>
                                     <div class="status-widget-main">
-                                        <span class="status-widget-title">Govee</span>
+                                        <img src="{% static 'homepage/icons/govee.png' %}" alt="Govee" class="status-widget-icon">
                                         <span class="status-chip" :class="`status-chip-${getGoveeStatusTone()}`">
                                             [[ goveeStatus.status || 'unknown' ]]
                                         </span>
@@ -324,6 +330,22 @@
                                     <div class="status-widget-meta">
                                         <span v-if="goveeStatus.last_update">[[ formatTime(goveeStatus.last_update) ]]</span>
                                         <span v-else>Never updated</span>
+                                    </div>
+                                </div>
+
+                                <div class="status-widget" title="Ruuvi Status">
+                                    <span class="status-dot" :class="`status-dot-${getRuuviStatusTone()}`"></span>
+                                    <div class="status-widget-main">
+                                        <img src="{% static 'homepage/icons/ruuvi.png' %}" alt="Ruuvi" class="status-widget-icon">
+                                        <span class="status-chip" :class="`status-chip-${getRuuviStatusTone()}`">
+                                            [[ ruuviStatus.status || 'unknown' ]]
+                                        </span>
+                                    </div>
+                                    <div class="status-widget-meta">
+                                        <span v-if="ruuviStatus.device_count !== undefined">[[ ruuviStatus.device_count ]] devices</span>
+                                        <span v-if="ruuviStatus.device_count !== undefined && ruuviStatus.last_update" class="status-separator">|</span>
+                                        <span v-if="ruuviStatus.last_update">[[ formatTime(ruuviStatus.last_update) ]]</span>
+                                        <span v-else-if="ruuviStatus.device_count === undefined">Never updated</span>
                                     </div>
                                 </div>
                             </div>
@@ -448,6 +470,7 @@
                 const selectedTimeRange = ref(24);
                 const daemonStatus = ref({status: 'unknown', running: false});
                 const goveeStatus = ref({status: 'unknown', running: false});
+                const ruuviStatus = ref({status: 'unknown', running: false});
                 let temperatureChart = null;
                 let humidityChart = null;
                 const reload_interval = 5 * 60 * 1000; // 5 minutes
@@ -557,6 +580,18 @@
                     }
 
                     if (goveeStatus.value?.status === 'initialized') {
+                        return 'warning';
+                    }
+
+                    return 'danger';
+                };
+
+                const getRuuviStatusTone = () => {
+                    if (ruuviStatus.value?.status === 'running') {
+                        return 'success';
+                    }
+
+                    if (ruuviStatus.value?.status === 'initialized') {
                         return 'warning';
                     }
 
@@ -842,6 +877,24 @@
                     }
                 };
 
+                const fetchRuuviStatus = async () => {
+                    try {
+                        const response = await fetch('/api/ruuvi/status/');
+                        if (!response.ok) {
+                            throw new Error(`HTTP error! status: ${response.status}`);
+                        }
+                        const data = await response.json();
+                        ruuviStatus.value = data;
+                    } catch (err) {
+                        console.error('Error fetching Ruuvi status:', err);
+                        ruuviStatus.value = {
+                            status: 'error',
+                            last_update: null,
+                            error: 'Failed to fetch Ruuvi status'
+                        };
+                    }
+                };
+
                 const refreshData = async () => {
                     loading.value = true;
                     error.value = null;
@@ -851,7 +904,8 @@
                             fetchCurrentData(true), // Manual refresh - fetch from devices
                             fetchHistoricalData(),
                             fetchDaemonStatus(),
-                            fetchGoveeStatus()
+                            fetchGoveeStatus(),
+                            fetchRuuviStatus()
                         ]);
 
                         // Wait for DOM update before creating charts
@@ -876,7 +930,8 @@
                             fetchCurrentData(),
                             fetchHistoricalData(),
                             fetchDaemonStatus(),
-                            fetchGoveeStatus()
+                            fetchGoveeStatus(),
+                            fetchRuuviStatus()
                         ]);
 
                         // Update charts with new data
@@ -1026,6 +1081,7 @@
                     hasHumidityData,
                     daemonStatus,
                     goveeStatus,
+                    ruuviStatus,
                     refreshData,
                     changeTimeRange,
                     getLocationIcon,
@@ -1033,6 +1089,7 @@
                     getDeviceDetailUrl,
                     getDaemonStatusTone,
                     getGoveeStatusTone,
+                    getRuuviStatusTone,
                     getFlatlineStatusLabel,
                     getPingStatusLabel,
                     getTemperatureColor,

@@ -147,7 +147,7 @@ def get_daemon_status():
         # Check if the status is recent (within last 5 minutes)
         if status_data.get("last_update"):
             last_update = datetime.fromisoformat(status_data["last_update"])
-            now = datetime.now()
+            now = timezone.now()
 
             # Handle timezone-aware/naive datetime comparison
             if last_update.tzinfo is None:
@@ -191,21 +191,30 @@ def get_daemon_status():
         return normalize_status_fields(error_status)
 
 
-def get_govee_status() -> dict:
+def get_host_service_status(status_env_var: str, default_filename: str) -> dict:
     status_file = Path(
         os.getenv(
-            "GOVEE_STATUS_FILE", Path(__file__).parent.parent / "govee_status.json"
+            status_env_var, Path(__file__).parent.parent / default_filename
         )
     )
     if not status_file.exists():
-        return {"status": False, "last_update": None}
+        return {"status": "unknown", "last_update": None}
+
     try:
         with open(status_file, "r", encoding="utf-8") as f:
             status_data = json.load(f)
         return status_data
     except Exception:
-        print("Error reading Govee status file.")
-        return {"status": False, "last_update": None}
+        print(f"Error reading status file for {status_env_var}.")
+        return {"status": "error", "last_update": None}
+
+
+def get_govee_status() -> dict:
+    return get_host_service_status("GOVEE_STATUS_FILE", "govee_status.json")
+
+
+def get_ruuvi_status() -> dict:
+    return get_host_service_status("RUUVI_STATUS_FILE", "ruuvi_status.json")
 
 
 def fetch_new_data():
@@ -372,6 +381,12 @@ def daemon_status(request):
 def govee_status(request):
     """Get the current status of the Govee service."""
     status = get_govee_status()
+    return JsonResponse(status, safe=False)
+
+
+def ruuvi_status(request):
+    """Get the current status of the Ruuvi service."""
+    status = get_ruuvi_status()
     return JsonResponse(status, safe=False)
 
 

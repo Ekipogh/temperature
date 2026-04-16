@@ -9,7 +9,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from homepage.models import Temperature
+from homepage.models import Device, Temperature
 from homepage.test_utils import MockSwitchBotService
 from homepage.views import fetch_new_data
 
@@ -136,6 +136,41 @@ class TemperatureModelTests(TestCase):
         # Get all temperatures - should be ordered by newest first
         temperatures = Temperature.objects.all()
         self.assertEqual(temperatures.first(), newer_temp)
+
+
+class DeviceModelTests(TestCase):
+    """Test cases for the Device model."""
+
+    def test_ruuvi_device_requires_identifier(self):
+        with self.assertRaises(ValidationError):
+            device = Device(
+                name="Garage Ruuvi",
+                location="garage",
+                device_type="ruuvi",
+                mac_address="",
+            )
+            device.full_clean()
+
+    def test_ruuvi_device_normalizes_identifier_and_location(self):
+        device = Device.objects.create(
+            name="Garage Ruuvi",
+            location="  garage  ",
+            device_type="ruuvi",
+            mac_address="aa:bb:cc:dd:ee:ff",
+        )
+
+        self.assertEqual(device.location, "Garage")
+        self.assertEqual(device.mac_address, "AA:BB:CC:DD:EE:FF")
+
+    def test_manual_device_can_omit_identifier(self):
+        device = Device.objects.create(
+            name="Manual Sensor",
+            location="Loft",
+            device_type="manual",
+            mac_address=None,
+        )
+
+        self.assertIsNone(device.mac_address)
 
 
 class TemperatureViewTests(TestCase):
@@ -325,6 +360,45 @@ class DaemonStatusViewTests(TestCase):
         self.assertTrue(payload["switchbot_hub_ping"])
         self.assertIsNone(payload["switchbot_flatline_detected"])
         self.assertTrue(payload["hub_connectivity"]["hub_ping"])
+
+
+class HostServiceStatusViewTests(TestCase):
+    """Test file-backed status endpoints for host-side BLE collectors."""
+
+    def setUp(self):
+        self.client = Client()
+
+    def _write_status_file(self, payload: dict) -> str:
+        temp_status_file = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False, encoding="utf-8"
+        )
+        with temp_status_file as status_file:
+            json.dump(payload, status_file)
+
+        self.addCleanup(
+            lambda: os.path.exists(temp_status_file.name)
+            and os.unlink(temp_status_file.name)
+        )
+        return temp_status_file.name
+
+    def test_ruuvi_status_api_returns_host_service_payload(self):
+        status_file = self._write_status_file(
+            {
+                "status": "running",
+                "last_update": timezone.now().isoformat(),
+                "device_count": 2,
+            }
+        )
+
+        with patch.dict(os.environ, {"RUUVI_STATUS_FILE": status_file}):
+            response = self.client.get(reverse("ruuvi_status"))
+
+        self.assertEqual(response.status_code, 200)
+
+        payload = json.loads(response.content)
+        self.assertEqual(payload["status"], "running")
+        self.assertEqual(payload["device_count"], 2)
+        self.assertIn("last_update", payload)
 
 
 class FetchNewDataTests(TestCase):

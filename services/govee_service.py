@@ -11,12 +11,15 @@ from datetime import timezone as dt_timezone
 from os import system
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 import django
 from django.utils import timezone
 
 # Adjust the Python path to include the project directory
 project_dir = Path(__file__).parent.parent  # Point to project root
 sys.path.append(str(project_dir))
+load_dotenv(project_dir / ".env")
 
 # Setup logging
 logging.basicConfig(
