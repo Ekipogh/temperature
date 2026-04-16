@@ -177,7 +177,9 @@ class TemperatureDaemon:
         try:
             switchbot_devices = self._get_devices_by_type("switchbot")
             if not switchbot_devices:
-                logger.info("No SwitchBot devices configured, skipping API connectivity check")
+                logger.info(
+                    "No SwitchBot devices configured, skipping API connectivity check"
+                )
                 return False
 
             switchbot_service = self._get_service("switchbot")
@@ -187,7 +189,9 @@ class TemperatureDaemon:
             test_device = next(iter(switchbot_devices.values()))
             mac_address = test_device.get("identifier")
             if not mac_address:
-                logger.warning("SwitchBot device missing identifier for API connectivity check")
+                logger.warning(
+                    "SwitchBot device missing identifier for API connectivity check"
+                )
                 return False
 
             # Make a quick status call to test API connectivity
@@ -365,8 +369,7 @@ class TemperatureDaemon:
 
     def _has_devices_of_type(self, device_type: str) -> bool:
         return any(
-            config.get("device_type") == device_type
-            for config in self.devices.values()
+            config.get("device_type") == device_type for config in self.devices.values()
         )
 
     def _get_service(self, device_type: str):
@@ -641,7 +644,9 @@ class TemperatureDaemon:
             self.status["next_retry_interval"] = None
             self._update_status()
 
-    def _validate_temperature(self, device_name: str, temperature: Optional[float]) -> bool:
+    def _validate_temperature(
+        self, device_name: str, temperature: Optional[float]
+    ) -> bool:
         if temperature is None:
             logger.warning("No temperature reading from %s", device_name)
             return False
@@ -670,7 +675,9 @@ class TemperatureDaemon:
 
         return True
 
-    def get_device_status(self, device_name: str) -> Optional[Dict[str, Optional[float]]]:
+    def get_device_status(
+        self, device_name: str
+    ) -> Optional[Dict[str, Optional[float]]]:
         """Get a validated status payload for a configured device."""
         device_config = self.devices.get(device_name)
         if not device_config:
@@ -857,9 +864,8 @@ class TemperatureDaemon:
                         logger.error(f"Error during device re-initialization: {e}")
 
                 # Perform connectivity checks periodically (every 5 iterations or on first run)
-                if (
-                    self._has_devices_of_type("switchbot")
-                    and (self.iteration_counter == 1 or self.iteration_counter % 5 == 0)
+                if self._has_devices_of_type("switchbot") and (
+                    self.iteration_counter == 1 or self.iteration_counter % 5 == 0
                 ):
                     logger.info("Performing SwitchBot connectivity checks...")
                     connectivity_results = self._perform_connectivity_checks()

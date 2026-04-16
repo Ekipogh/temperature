@@ -193,9 +193,7 @@ def get_daemon_status():
 
 def get_host_service_status(status_env_var: str, default_filename: str) -> dict:
     status_file = Path(
-        os.getenv(
-            status_env_var, Path(__file__).parent.parent / default_filename
-        )
+        os.getenv(status_env_var, Path(__file__).parent.parent / default_filename)
     )
     if not status_file.exists():
         return {"status": "unknown", "last_update": None}

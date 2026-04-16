@@ -531,7 +531,9 @@ class TemperatureDaemonMainLoopTests(TemperatureDaemonTestCase):
         )
 
         with patch("scripts.temperature_daemon.django.setup"):
-            with patch("scripts.temperature_daemon.get_switchbot_service") as switchbot_factory:
+            with patch(
+                "scripts.temperature_daemon.get_switchbot_service"
+            ) as switchbot_factory:
                 from scripts.temperature_daemon import TemperatureDaemon
 
                 with patch.dict(

@@ -22,7 +22,6 @@ django.setup()
 from homepage.models import Device, Temperature
 from services.ruuvi_service import get_ruuvi_service
 
-
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
