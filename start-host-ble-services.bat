@@ -21,10 +21,11 @@ if exist ".env" (
 if not exist "data" mkdir "data"
 if not exist "logs" mkdir "logs"
 
-set "GOVEE_STATUS_FILE=%CD%\data\govee_status.json"
-set "GOVEE_PID_FILE=%CD%\data\govee_service.pid"
-set "RUUVI_STATUS_FILE=%CD%\data\ruuvi_status.json"
-set "RUUVI_PID_FILE=%CD%\data\ruuvi_service.pid"
+if not defined GOVEE_STATUS_FILE set "GOVEE_STATUS_FILE=%CD%\data\govee_status.json"
+if not defined GOVEE_PID_FILE set "GOVEE_PID_FILE=%CD%\data\govee_service.pid"
+if not defined RUUVI_STATUS_FILE set "RUUVI_STATUS_FILE=%CD%\data\ruuvi_status.json"
+if not defined RUUVI_PID_FILE set "RUUVI_PID_FILE=%CD%\data\ruuvi_service.pid"
+
 set "PYTHONUNBUFFERED=1"
 
 echo Starting host BLE services...
