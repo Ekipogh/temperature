@@ -173,6 +173,140 @@ class DeviceModelTests(TestCase):
         self.assertIsNone(device.mac_address)
 
 
+class DeviceManagementViewTests(TestCase):
+    """Test cases for device management functionality."""
+
+    def setUp(self):
+        """Set up test data and client."""
+        self.client = Client()
+
+        # Create a test device
+        self.test_device = Device.objects.create(
+            name="Test Device",
+            location="Test Location",
+            device_type="switchbot",
+            mac_address="AA:BB:CC:DD:EE:FF",
+            is_active=True,
+        )
+
+    def test_manage_devices_get_request(self):
+        """Test that the device management page loads correctly."""
+        response = self.client.get("/manage/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Test Device")
+        self.assertContains(response, "Test Location")
+
+    def test_add_device(self):
+        """Test adding a new device."""
+        data = {
+            "action": "add",
+            "name": "New Device",
+            "device_type": "govee",
+            "location": "Living Room",
+            "mac_address": "BB:CC:DD:EE:FF:AA",
+        }
+        response = self.client.post("/manage/", data)
+        # Redirect after successful add
+        self.assertEqual(response.status_code, 302)
+
+        # Check that device was created
+        device = Device.objects.get(name="New Device")
+        self.assertEqual(device.device_type, "govee")
+        self.assertEqual(device.location, "Living Room")
+        self.assertEqual(device.mac_address, "BB:CC:DD:EE:FF:AA")
+
+    def test_edit_device(self):
+        """Test editing an existing device."""
+        data = {
+            "action": "edit",
+            "device_id": self.test_device.id,
+            "name": "Updated Device Name",
+            "device_type": "govee",
+            "location": "Updated Location",
+            "mac_address": "CC:DD:EE:FF:AA:BB",
+        }
+        response = self.client.post("/manage/", data)
+        # Redirect after successful edit
+        self.assertEqual(response.status_code, 302)
+
+        # Refresh the device from database
+        self.test_device.refresh_from_db()
+
+        # Check that device was updated
+        self.assertEqual(self.test_device.name, "Updated Device Name")
+        self.assertEqual(self.test_device.device_type, "govee")
+        self.assertEqual(self.test_device.location, "Updated Location")
+        self.assertEqual(self.test_device.mac_address, "CC:DD:EE:FF:AA:BB")
+
+    def test_edit_device_validation(self):
+        """Test that editing with invalid data shows error."""
+        data = {
+            "action": "edit",
+            "device_id": self.test_device.id,
+            "name": "",  # Empty name should cause validation error
+            "device_type": "govee",
+            "location": "Updated Location",
+            "mac_address": "CC:DD:EE:FF:AA:BB",
+        }
+        response = self.client.post("/manage/", data, follow=True)
+
+        # Check for error message
+        messages = list(response.context['messages'])
+        self.assertTrue(any("fill in all required fields" in str(m)
+                        for m in messages))
+
+        # Device should not be changed
+        self.test_device.refresh_from_db()
+        # Original name preserved
+        self.assertEqual(self.test_device.name, "Test Device")
+
+    def test_edit_nonexistent_device(self):
+        """Test editing a device that doesn't exist."""
+        data = {
+            "action": "edit",
+            "device_id": 999,  # Non-existent ID
+            "name": "Updated Name",
+            "device_type": "govee",
+            "location": "Updated Location",
+            "mac_address": "CC:DD:EE:FF:AA:BB",
+        }
+        response = self.client.post("/manage/", data, follow=True)
+
+        # Check for error message
+        messages = list(response.context['messages'])
+        self.assertTrue(any("Device not found" in str(m) for m in messages))
+
+    def test_delete_device(self):
+        """Test deleting a device."""
+        device_id = self.test_device.id
+        data = {
+            "action": "delete",
+            "device_id": device_id,
+        }
+        response = self.client.post("/manage/", data)
+        # Redirect after successful delete
+        self.assertEqual(response.status_code, 302)
+
+        # Check that device was deleted
+        with self.assertRaises(Device.DoesNotExist):
+            Device.objects.get(id=device_id)
+
+    def test_toggle_device(self):
+        """Test toggling device active status."""
+        original_status = self.test_device.is_active
+        data = {
+            "action": "toggle",
+            "device_id": self.test_device.id,
+        }
+        response = self.client.post("/manage/", data)
+        # Redirect after successful toggle
+        self.assertEqual(response.status_code, 302)
+
+        # Check that device status was toggled
+        self.test_device.refresh_from_db()
+        self.assertEqual(self.test_device.is_active, not original_status)
+
+
 class TemperatureViewTests(TestCase):
     """Test cases for temperature-related views."""
 
@@ -240,7 +374,8 @@ class TemperatureViewTests(TestCase):
     def test_temperature_data_api_manual_refresh(self):
         """Test temperature data API with manual refresh parameter."""
         with patch("homepage.views.fetch_new_data") as mock_fetch:
-            response = self.client.get(reverse("temperature_data"), {"manual": "true"})
+            response = self.client.get(
+                reverse("temperature_data"), {"manual": "true"})
             self.assertEqual(response.status_code, 200)
             mock_fetch.assert_called_once()
 
@@ -481,7 +616,8 @@ class FetchNewDataTests(TestCase):
         self.assertEqual(Temperature.objects.count(), 4)
 
         # Check one of the created records
-        living_room_temp = Temperature.objects.filter(location="Living Room").first()
+        living_room_temp = Temperature.objects.filter(
+            location="Living Room").first()
         self.assertIsNotNone(living_room_temp)
         if living_room_temp:
             self.assertEqual(living_room_temp.temperature, 22.5)
@@ -527,7 +663,8 @@ class FetchNewDataTests(TestCase):
         mock_service = MockSwitchBotService()
         # Set up device to fail for all MACs
         for mac in ["TEST_MAC_1", "TEST_MAC_2", "TEST_MAC_3", "TEST_MAC_4"]:
-            mock_service.set_device_failure(mac, True, "Device communication error")
+            mock_service.set_device_failure(
+                mac, True, "Device communication error")
         mock_service_factory.return_value = mock_service
 
         # Should not raise exception
@@ -639,7 +776,8 @@ class TemperatureIntegrationTests(TestCase):
         data = json.loads(response.content)
 
         # Find the data for our test location
-        test_location_data = [item for item in data if item["location"] == location]
+        test_location_data = [
+            item for item in data if item["location"] == location]
 
         # Should only have one entry for the location (the latest)
         self.assertEqual(len(test_location_data), 1)

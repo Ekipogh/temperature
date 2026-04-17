@@ -244,6 +244,11 @@
             color: #7b1fa2;
         }
 
+        .type-ruuvi {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+
         .type-manual {
             background-color: #fff3e0;
             color: #ef6c00;
@@ -259,6 +264,39 @@
             padding: 40px;
             color: #6c757d;
             font-style: italic;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: #5a6268;
+        }
+
+        .edit-form {
+            display: none;
+            margin-top: 20px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+
+        .edit-form.active {
+            display: block;
+        }
+
+        .edit-form h3 {
+            margin-bottom: 20px;
+            color: #495057;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
         }
 
         @media (max-width: 768px) {
@@ -383,6 +421,9 @@
                                     </td>
                                     <td>
                                         <div class="actions">
+                                            <button type="button" class="btn btn-secondary btn-sm" 
+                                                    onclick="toggleEditForm('{{ device.id }}')">Edit</button>
+
                                             <form method="post" style="display: inline;">
                                                 {% csrf_token %}
                                                 <input type="hidden" name="action" value="toggle">
@@ -405,6 +446,58 @@
                             {% endfor %}
                         </tbody>
                     </table>
+
+                    <!-- Edit Device Forms (one for each device) -->
+                    {% for device in devices %}
+                        <div id="edit-form-{{ device.id }}" class="edit-form">
+                            <h3>Edit Device: {{ device.name }}</h3>
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="edit">
+                                <input type="hidden" name="device_id" value="{{ device.id }}">
+
+                                <div class="form-grid">
+                                    <div class="form-group">
+                                        <label for="edit_name_{{ device.id }}">Device Name *</label>
+                                        <input type="text" id="edit_name_{{ device.id }}" name="name" 
+                                               value="{{ device.name }}" required
+                                               placeholder="e.g., Living Room Sensor">
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="edit_device_type_{{ device.id }}">Device Type *</label>
+                                        <select id="edit_device_type_{{ device.id }}" name="device_type" required>
+                                            {% for value, label in device_types %}
+                                                <option value="{{ value }}" {% if device.device_type == value %}selected{% endif %}>
+                                                    {{ label }}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="edit_location_{{ device.id }}">Location *</label>
+                                        <input type="text" id="edit_location_{{ device.id }}" name="location" 
+                                               value="{{ device.location }}" required
+                                               placeholder="e.g., Living Room">
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="edit_mac_address_{{ device.id }}">Device Identifier</label>
+                                        <input type="text" id="edit_mac_address_{{ device.id }}" name="mac_address" 
+                                               value="{{ device.mac_address|default:'' }}"
+                                               placeholder="AA:BB:CC:DD:EE:FF (required for SwitchBot, Govee, and Ruuvi)">
+                                    </div>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                                    <button type="button" class="btn btn-secondary" 
+                                            onclick="toggleEditForm('{{ device.id }}')">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+                    {% endfor %}
                 {% else %}
                     <div class="no-devices">
                         <p>No devices configured yet. Add your first device above!</p>
@@ -413,5 +506,31 @@
             </div>
         </div>
     </div>
+
+    <script>
+        function toggleEditForm(deviceId) {
+            // Hide all edit forms
+            const allForms = document.querySelectorAll('.edit-form');
+            allForms.forEach(form => {
+                form.classList.remove('active');
+            });
+
+            // Toggle the specific form
+            const form = document.getElementById('edit-form-' + deviceId);
+            if (form) {
+                form.classList.toggle('active');
+            }
+        }
+
+        // Close edit forms when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.edit-form') && !event.target.closest('.btn-secondary')) {
+                const allForms = document.querySelectorAll('.edit-form');
+                allForms.forEach(form => {
+                    form.classList.remove('active');
+                });
+            }
+        });
+    </script>
 </body>
 </html>
