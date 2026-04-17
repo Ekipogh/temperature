@@ -16,14 +16,20 @@ load_dotenv(Path(__file__).parent.parent / ".env")
 project_dir = Path(__file__).parent.parent
 sys.path.append(str(project_dir))
 
+database_path = os.getenv(
+    "RUUVI_DJANGO_DB_PATH", str(project_dir / "data" / "db.sqlite3")
+)
+os.environ["DATABASE_PATH"] = database_path
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "temperature.settings")
 django.setup()
 
 from homepage.models import Device, Temperature
 from services.ruuvi_service import get_ruuvi_service
 
+log_level = os.getenv("RUUVI_LOG_LEVEL", "INFO").upper()
+
 logging.basicConfig(
-    level=logging.INFO,
+    level=getattr(logging, log_level, logging.INFO),
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
     handlers=[logging.FileHandler("ruuvi_service.log"), logging.StreamHandler()],
 )
@@ -128,6 +134,8 @@ class RuuviCollector:
                 continue
 
             status = self.service.get_device_status(identifier)
+            logger.debug("get_temperature:status: %s", status)
+            logger.debug("get_humidity:status: %s", status)
             if not status:
                 logger.warning("No Ruuvi status returned for %s", device_config["name"])
                 continue
