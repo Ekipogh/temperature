@@ -35,4 +35,6 @@ urllib3>=2.6.0
 sqlparse>=0.5.4
 filelock>=3.20.1
 marshmallow>=4.1.2  # Security: CVE-2025-68480
+nltk>=3.9.3  # Security: CVE-2025-14009
+cryptography>=46.0.5  # Security: CVE-2026-26007
 wheel>=0.46.2  # Security: CVE-2026-24049
