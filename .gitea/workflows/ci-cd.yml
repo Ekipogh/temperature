@@ -431,6 +431,8 @@ jobs:
           $env:DAEMON_STATUS_FILE = "/app/data/daemon_status.json"
           $env:GOVEE_STATUS_FILE = "${{ vars.TEMPERATURE_DIR }}\data\govee_status.json"
           $env:GOVEE_PID_FILE = "${{ vars.TEMPERATURE_DIR }}\data\govee_service.pid"
+          $env:RUUVI_STATUS_FILE = ${{ vars.TEMPERATURE_DIR }}\data\ruuvi_status.json
+          $env:RUUVI_PID_FILE = "${{ vars.TEMPERATURE_DIR }}\data\ruuvi_service.pid"
           # Django production settings
           $env:DJANGO_SETTINGS_MODULE = "temperature.production_settings"
           $env:DJANGO_DEBUG = "False"
@@ -451,6 +453,8 @@ jobs:
           echo "DAEMON_STATUS_FILE=/app/data/daemon_status.json" >> $env:GITHUB_ENV
           echo "GOVEE_STATUS_FILE=${{ vars.TEMPERATURE_DIR }}\data\govee_status.json" >> $env:GITHUB_ENV
           echo "GOVEE_PID_FILE=${{ vars.TEMPERATURE_DIR }}\data\govee_service.pid" >> $env:GITHUB_ENV
+          echo "RUUVI_STATUS_FILE=${{ vars.TEMPERATURE_DIR }}\data\ruuvi_status.json" >> $env:GITHUB_ENV
+          echo "RUUVI_PID_FILE=${{ vars.TEMPERATURE_DIR }}\data\ruuvi_service.pid" >> $env:GITHUB_ENV
           echo "DJANGO_SETTINGS_MODULE=temperature.settings" >> $env:GITHUB_ENV
           echo "DJANGO_DEBUG=False" >> $env:GITHUB_ENV
           echo "DJANGO_ALLOWED_HOSTS=${{ secrets.DJANGO_ALLOWED_HOSTS }}" >> $env:GITHUB_ENV
