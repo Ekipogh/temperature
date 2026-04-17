@@ -532,7 +532,8 @@ class TemperatureDaemon:
                     continue
 
                 humidity = reading.get("humidity")
-
+                temperature = float(temperature)
+                humidity = float(humidity) if humidity is not None else None
                 success = self.store_temperature(device_name, temperature, humidity)
                 if success:
                     cycle_success = True
