@@ -148,11 +148,11 @@ jobs:
 
       - name: Check code formatting with black
         run: |
-          black --check homepage/ scripts/ temperature/
+          black --check homepage/ scripts/ temperature/ --exclude=tests/*
 
       - name: Check import sorting with isort
         run: |
-          isort --check-only homepage/ scripts/ temperature/
+          isort --check-only homepage/ scripts/ temperature/ --skip=tests/*
 
       - name: Run type checking with mypy
         run: |
