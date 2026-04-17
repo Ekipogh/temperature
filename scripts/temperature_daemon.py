@@ -653,7 +653,7 @@ class TemperatureDaemon:
 
         temperature = float(temperature)
 
-        if not (-50 <= temperature <= 70):
+        if not (-50 <= temperature <= 100):
             logger.warning(
                 "Invalid temperature reading from %s: %s°C",
                 device_name,
