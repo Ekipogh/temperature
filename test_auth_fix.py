@@ -6,6 +6,7 @@ This script simulates the 401 error scenario to test the retry mechanism.
 
 import os
 import sys
+import time
 from pathlib import Path
 
 # Add project root to path
@@ -14,13 +15,16 @@ sys.path.append(str(project_root))
 
 # Load environment variables
 from dotenv import load_dotenv
+
 load_dotenv()
 
 import django
+
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "temperature.settings")
 django.setup()
 
 from services.switchbot_service import get_switchbot_service
+
 
 def test_authentication_recovery():
     """Test that the service properly handles authentication errors."""
@@ -43,25 +47,25 @@ def test_authentication_recovery():
         if temp is not None:
             print(f"✅ Temperature: {temp}°C")
         else:
-            print(f"❌ Temperature: Failed")
+            print("❌ Temperature: Failed")
 
         if humidity is not None:
             print(f"✅ Humidity: {humidity}%")
         else:
-            print(f"❌ Humidity: Failed")
+            print("❌ Humidity: Failed")
 
         # If both failed, the authentication issue might be occurring
         if temp is None and humidity is None:
             print("⚠️  Both readings failed - possible auth issue")
 
         # Small delay between requests
-        import time
         time.sleep(2)
 
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("Test completed!")
     print("If requests succeed throughout, the fix is working.")
     print("Previous behavior: Requests 7+ would fail with 401 errors.")
+
 
 if __name__ == "__main__":
     test_authentication_recovery()

@@ -1,10 +1,13 @@
 import os
+from pathlib import Path
 
+from . import settings as base_settings
 from .settings import *
 
+MIDDLEWARE = base_settings.MIDDLEWARE.copy()
 MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
-existing_storages = globals().get("STORAGES", {}).copy()
+existing_storages = getattr(base_settings, "STORAGES", {}).copy()
 STORAGES = {
     **existing_storages,
     "staticfiles": {
@@ -12,7 +15,7 @@ STORAGES = {
     },
 }
 
-LOG_DIR = Path(os.getenv("DJANGO_LOG_DIR", BASE_DIR / "logs"))
+LOG_DIR = Path(os.getenv("DJANGO_LOG_DIR", base_settings.BASE_DIR / "logs"))
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 # Production-specific settings
