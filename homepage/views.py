@@ -496,6 +496,42 @@ def manage_devices(request):
                 message = "No device selected."
                 message_type = "error"
 
+        elif action == "edit":
+            device_id = request.POST.get("device_id")
+            if device_id:
+                try:
+                    device = Device.objects.get(id=device_id)
+                    name = request.POST.get("name", "").strip()
+                    device_type = request.POST.get("device_type", "")
+                    mac_address = request.POST.get("mac_address", "").strip()
+                    location = request.POST.get("location", "").strip()
+
+                    if name and device_type and location:
+                        # Store the original name for the success message
+                        original_name = device.name
+
+                        # Update the device fields
+                        device.name = name
+                        device.device_type = device_type
+                        device.mac_address = mac_address if mac_address else None
+                        device.location = location
+                        device.save()
+
+                        message = f"Device '{original_name}' updated successfully!"
+                        message_type = "success"
+                    else:
+                        message = "Please fill in all required fields."
+                        message_type = "error"
+                except Device.DoesNotExist:
+                    message = "Device not found."
+                    message_type = "error"
+                except Exception as e:
+                    message = f"Error updating device: {str(e)}"
+                    message_type = "error"
+            else:
+                message = "No device selected for editing."
+                message_type = "error"
+
         # Redirect to avoid re-submission on refresh
         from django.contrib import messages
 
