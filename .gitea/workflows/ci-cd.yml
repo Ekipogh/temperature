@@ -438,6 +438,7 @@ jobs:
           $env:DJANGO_DEBUG = "False"
           $env:DJANGO_ALLOWED_HOSTS = "${{ secrets.DJANGO_ALLOWED_HOSTS }}"
           $env:GOVEE_DJANGO_DB_PATH = "${{ vars.TEMPERATURE_DIR }}\data\db.sqlite3"
+          $env:RUUVI_DJANGO_DB_PATH = "${{ vars.TEMPERATURE_DIR }}\data\db.sqlite3"
           $env:SWITCHBOT_HUB_IP = "${{ secrets.SWITCHBOT_HUB_IP }}"
 
           # Export variables for subsequent steps
@@ -459,6 +460,7 @@ jobs:
           echo "DJANGO_DEBUG=False" >> $env:GITHUB_ENV
           echo "DJANGO_ALLOWED_HOSTS=${{ secrets.DJANGO_ALLOWED_HOSTS }}" >> $env:GITHUB_ENV
           echo "GOVEE_DJANGO_DB_PATH=${{ vars.TEMPERATURE_DIR }}\data\db.sqlite3" >> $env:GITHUB_ENV
+          echo "RUUVI_DJANGO_DB_PATH=${{ vars.TEMPERATURE_DIR }}\data\db.sqlite3" >> $env:GITHUB_ENV
           echo "SWITCHBOT_HUB_IP=${{ secrets.SWITCHBOT_HUB_IP }}" >> $env:GITHUB_ENV
 
           Write-Output "✅ Environment variables set successfully"

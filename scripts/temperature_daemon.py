@@ -651,7 +651,9 @@ class TemperatureDaemon:
             logger.warning("No temperature reading from %s", device_name)
             return False
 
-        if not (-50 <= temperature <= 70):
+        temperature = float(temperature)
+
+        if not (-50 <= temperature <= 100):
             logger.warning(
                 "Invalid temperature reading from %s: %s°C",
                 device_name,
@@ -664,6 +666,8 @@ class TemperatureDaemon:
     def _validate_humidity(self, device_name: str, humidity: Optional[float]) -> bool:
         if humidity is None:
             return True
+
+        humidity = float(humidity)
 
         if not (0 <= humidity <= 100):
             logger.warning(

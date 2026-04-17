@@ -78,17 +78,18 @@ class RuuviService:
 
         normalized_identifier = _normalize_identifier(identifier)
 
-        discover_kwargs = {"timeout": self.scan_timeout, "return_adv": True}
+        discover_kwargs = {"timeout": self.scan_timeout, "return_adv": True, "scanning_mode": "passive"}
         if self.bluetooth_adapter:
             discover_kwargs["adapter"] = self.bluetooth_adapter
 
         discovered_devices = await BleakScanner.discover(**discover_kwargs)
+        logger.debug("Ruuvi BLE discover returned %s devices", len(discovered_devices))
 
         for device, advertisement_data in discovered_devices.values():
             address = _normalize_identifier(device.address)
             if address != normalized_identifier:
                 continue
-
+            logger.debug("Ruuvi device %s discovered", identifier)
             manufacturer_data = advertisement_data.manufacturer_data or {}
             ruuvi_payload = manufacturer_data.get(RUUVI_COMPANY_ID)
             if not ruuvi_payload:
@@ -106,6 +107,7 @@ class RuuviService:
                 advertisement_data.rssi if advertisement_data.rssi is not None else 0
             )
             decoded_payload["address"] = address
+            logger.debug("Decoded Ruuvi payload for %s: %s", identifier, decoded_payload)
             return decoded_payload
 
         logger.warning("Ruuvi device %s not found during BLE scan", identifier)
@@ -120,12 +122,14 @@ class RuuviService:
 
     def get_temperature(self, mac_address: str) -> Optional[float]:
         status = self.get_device_status(mac_address)
+        logger.debug("get_temperature:status: %s", status)
         if not status:
             return None
         return status.get("temperature")
 
     def get_humidity(self, mac_address: str) -> Optional[float]:
         status = self.get_device_status(mac_address)
+        logger.debug("get_humidity:status: %s", status)
         if not status:
             return None
         return status.get("humidity")
