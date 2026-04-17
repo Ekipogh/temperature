@@ -1,6 +1,22 @@
 import os
+from pathlib import Path
 
+from . import settings as base_settings
 from .settings import *
+
+MIDDLEWARE = base_settings.MIDDLEWARE.copy()
+MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+
+existing_storages = getattr(base_settings, "STORAGES", {}).copy()
+STORAGES = {
+    **existing_storages,
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+LOG_DIR = Path(os.getenv("DJANGO_LOG_DIR", base_settings.BASE_DIR / "logs"))
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 # Production-specific settings
 DEBUG = os.getenv("DJANGO_DEBUG", "False") == "True"
@@ -65,7 +81,7 @@ LOGGING = {
         "file": {
             "level": "INFO",
             "class": "logging.FileHandler",
-            "filename": "/app/logs/django.log",
+            "filename": str(LOG_DIR / "django.log"),
             "formatter": "verbose",
         },
         "console": {

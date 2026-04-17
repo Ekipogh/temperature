@@ -5,16 +5,18 @@ This script helps verify that tests work correctly in different environments.
 
 import os
 import sys
-import django
 from pathlib import Path
+
+import django
 
 # Add project root to Python path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
 # Setup Django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'temperature.settings')
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "temperature.settings")
 django.setup()
+
 
 def test_environment_behavior():
     """Test that the service classes behave correctly in different environments."""
@@ -24,6 +26,7 @@ def test_environment_behavior():
     # Test imports
     try:
         from scripts.temperature_daemon import SwitchBotService, PreProdSwitchBotService
+
         print("✅ Successfully imported service classes")
     except ImportError as e:
         print(f"❌ Failed to import service classes: {e}")
@@ -53,7 +56,7 @@ def test_environment_behavior():
     # Test regular SwitchBotService (would normally fail without credentials)
     print("\nTesting regular SwitchBotService...")
     try:
-        service = SwitchBotService()
+        SwitchBotService()
         # This would normally require valid credentials
         print("✅ SwitchBotService instantiated (credentials not tested)")
     except Exception as e:
@@ -61,17 +64,18 @@ def test_environment_behavior():
 
     return True
 
+
 def test_environment_selection():
     """Test environment-based service selection."""
 
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("Testing environment-based service selection...")
 
     test_cases = [
         ("production", "SwitchBotService"),
         ("preprod", "PreProdSwitchBotService"),
         ("test", "SwitchBotService"),
-        ("", "SwitchBotService")  # Default
+        ("", "SwitchBotService"),  # Default
     ]
 
     for env_value, expected_service in test_cases:
@@ -99,6 +103,7 @@ def test_environment_selection():
 
     return True
 
+
 if __name__ == "__main__":
     print("Testing Temperature Daemon Service Architecture")
     print("=" * 50)
@@ -107,7 +112,7 @@ if __name__ == "__main__":
     success &= test_environment_behavior()
     success &= test_environment_selection()
 
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     if success:
         print("✅ All tests passed!")
         print("\nThe tests should now work correctly with:")

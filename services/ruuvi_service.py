@@ -78,7 +78,11 @@ class RuuviService:
 
         normalized_identifier = _normalize_identifier(identifier)
 
-        discover_kwargs = {"timeout": self.scan_timeout, "return_adv": True, "scanning_mode": "passive"}
+        discover_kwargs = {
+            "timeout": self.scan_timeout,
+            "return_adv": True,
+            "scanning_mode": "passive",
+        }
         if self.bluetooth_adapter:
             discover_kwargs["adapter"] = self.bluetooth_adapter
 
@@ -107,7 +111,9 @@ class RuuviService:
                 advertisement_data.rssi if advertisement_data.rssi is not None else 0
             )
             decoded_payload["address"] = address
-            logger.debug("Decoded Ruuvi payload for %s: %s", identifier, decoded_payload)
+            logger.debug(
+                "Decoded Ruuvi payload for %s: %s", identifier, decoded_payload
+            )
             return decoded_payload
 
         logger.warning("Ruuvi device %s not found during BLE scan", identifier)
