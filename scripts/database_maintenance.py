@@ -111,7 +111,9 @@ class DatabaseMaintenance:
             future_size_mb = (future_records * bytes_per_record) / (1024 * 1024)
             future_size_gb = future_size_mb / 1024
 
-            status = "✅" if future_size_gb < 1 else "⚠️" if future_size_gb < 5 else "❌"
+            status = (
+                "✅" if future_size_gb < 1 else "⚠️" if future_size_gb < 5 else "❌"
+            )
             print(
                 f"{year:2d} years: {future_records:,} records, "
                 f"{future_size_mb:,.0f} MB ({future_size_gb:.1f} GB) {status}"

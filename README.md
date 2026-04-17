@@ -6,18 +6,23 @@ A Django-based temperature monitoring system that   Open http://localhost:8000 i
 
 ### System Components
 
-**SwitchBotService Class**
-- Encapsulates all SwitchBot API interactions
-- Handles device connection and data retrieval
-- Provides consistent error handling and logging
-- Used by both daemon and web application
+**Sensor Services**
+- `SwitchBotService` encapsulates SwitchBot API interactions
+- `RuuviService` performs bounded BLE advertisement scans for configured Ruuvi sensors
+- Shared service contracts keep daemon polling device-type agnostic
+- Pre-production service variants provide deterministic test data
 
 **Temperature Daemon (Enhanced)**
-- Service-oriented architecture using SwitchBotService
+- Service-oriented architecture for SwitchBot polling inside Docker
 - Exponential backoff for rate limiting
 - Comprehensive error handling and recovery
 - Health monitoring and status reporting
 - Configurable collection intervals
+
+**Host BLE Collectors**
+- `services/govee_service.py` runs on the Windows host for Govee BLE devices
+- `scripts/ruuvi_collector.py` runs on the Windows host for Ruuvi BLE devices
+- `start-host-ble-services.bat` starts both host BLE collectors for convenience
 
 **Django Web Application**
 - Real-time dashboard with Vue.js frontend
@@ -48,7 +53,7 @@ A Django-based temperature monitoring system that   Open http://localhost:8000 i
 
 ## Features
 
-- 🌡️ **Real-time Temperature Monitoring** - Collect temperature and humidity data from multiple SwitchBot devices
+- 🌡️ **Real-time Temperature Monitoring** - Collect temperature and humidity data from SwitchBot, Govee, and Ruuvi sensors
 - 📊 **Interactive Dashboard** - Beautiful web interface with real-time charts and current readings
 - 🔄 **Smart Data Collection** - Background daemon with rate limiting and error recovery
 - 📈 **Historical Data** - View temperature trends over time (6H, 24H, 7D views)
@@ -58,7 +63,7 @@ A Django-based temperature monitoring system that   Open http://localhost:8000 i
 - 🔧 **Maintenance Tools** - Built-in backup and database maintenance utilities
 - 🐳 **Docker Support** - Complete containerized deployment with Docker Compose
 - ⚡ **Optimized Refresh** - Separate manual vs automatic refresh strategies
-- 🏗️ **Service Architecture** - Clean separation of concerns with SwitchBotService class
+- 🏗️ **Service Architecture** - Clean separation of concerns with reusable sensor service classes
 
 ## Screenshots
 
@@ -70,7 +75,7 @@ A Django-based temperature monitoring system that   Open http://localhost:8000 i
 ### Prerequisites
 
 - Python 3.9 or higher
-- SwitchBot devices with API access
+- SwitchBot devices with API access and/or nearby Ruuvi BLE sensors
 - SwitchBot app with Developer Mode enabled
 
 ### Installation
@@ -95,7 +100,7 @@ A Django-based temperature monitoring system that   Open http://localhost:8000 i
 4. **Configure environment variables**
    ```bash
    cp .env.example .env
-   # Edit .env with your SwitchBot credentials and device MAC addresses
+   # Edit .env with your SwitchBot credentials and optional BLE scan settings
    ```
 
 5. **Run database migrations**
@@ -108,12 +113,23 @@ A Django-based temperature monitoring system that   Open http://localhost:8000 i
    python manage.py runserver
    ```
 
-7. **Start the data collection daemon** (in another terminal)
+7. **Add devices in the web UI**
+   - Open `/manage/` and add SwitchBot, Govee, Ruuvi, or manual devices
+   - Use the BLE MAC address as the identifier for Govee and Ruuvi devices
+
+8. **Start host BLE collectors on Windows**
+   ```bat
+   start-host-ble-services.bat
+   ```
+
+   This starts the Govee and Ruuvi collectors outside Docker so they can access the host Bluetooth adapter.
+
+9. **Start the Docker data collection daemon** (in another terminal)
    ```bash
    python scripts/temperature_daemon.py
    ```
 
-8. **Access the dashboard**
+10. **Access the dashboard**
    - Open http://localhost:8000 in your browser
 
 ## Docker Deployment
@@ -169,11 +185,15 @@ RATE_LIMIT_SLEEP_TIME=300 # Rate limit backoff (seconds)
 DATABASE_PATH=/app/data/db.sqlite3  # Database location in container
 ENVIRONMENT=preprod  # Environment identifier
 
-# Device MAC addresses
+# Optional legacy SwitchBot MAC addresses
 LIVING_ROOM_MAC=D40E84863006
 BEDROOM_MAC=D40E84861814
 OFFICE_MAC=D628EA1C498F
 OUTDOOR_MAC=D40E84064570
+
+# Optional Ruuvi BLE scan settings
+RUUVI_SCAN_TIMEOUT=8
+RUUVI_BLE_DEVICE=
 ```
 
 ## Configuration
@@ -187,11 +207,15 @@ Create a `.env` file with the following variables:
 SWITCHBOT_TOKEN=your_switchbot_token_here
 SWITCHBOT_SECRET=your_switchbot_secret_here
 
-# Device MAC Addresses
+# Optional legacy SwitchBot MAC Addresses
 LIVING_ROOM_MAC=D40E84863006
 BEDROOM_MAC=D40E84861814
 OFFICE_MAC=D628EA1C498F
 OUTDOOR_MAC=D40E84064570
+
+# Ruuvi BLE scan settings
+RUUVI_SCAN_TIMEOUT=8  # Seconds to scan for BLE advertisements per poll
+RUUVI_BLE_DEVICE=     # Optional BLE adapter override for multi-adapter hosts
 
 # Data collection settings
 TEMPERATURE_INTERVAL=600  # Collection interval in seconds (default: 10 minutes)
@@ -211,6 +235,18 @@ ENVIRONMENT=development  # Environment identifier
 3. Tap "App Version" 10 times to enable Developer Options
 4. Go to Developer Options
 5. Copy your Token and Secret
+
+### Ruuvi Notes
+
+- Ruuvi devices are configured through the device management UI instead of dedicated environment variables.
+- The Docker temperature daemon does not poll Ruuvi directly on Windows hosts.
+- Use `scripts/ruuvi_collector.py` or `start-host-ble-services.bat` on the host so the collector can access the local Bluetooth adapter.
+- On hosts with multiple Bluetooth adapters, set `RUUVI_BLE_DEVICE` to the adapter name if the default adapter does not see the sensor.
+
+### Govee Notes
+
+- Govee collection also stays on the Windows host for Bluetooth access.
+- Use `services/govee_service.py` directly or `start-host-ble-services.bat` to launch it.
 
 ## Usage
 

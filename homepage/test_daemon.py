@@ -8,8 +8,12 @@ from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
 
-from homepage.models import Temperature
-from homepage.test_utils import MockSwitchBot, MockSwitchBotDevice, MockSwitchBotService
+from homepage.models import Device, Temperature
+from homepage.test_utils import (
+    MockSwitchBot,
+    MockSwitchBotDevice,
+    MockSwitchBotService,
+)
 
 
 class TemperatureDaemonTestCase(TestCase):
@@ -72,8 +76,7 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                 self.assertTrue(daemon.running)
                 self.assertEqual(daemon.interval, 60)
                 self.assertEqual(len(daemon.devices), 4)
-                # Verify service factory was called
-                mock_service_factory.assert_called_once()
+                self.assertEqual(daemon.service_cache, {})
 
     def test_daemon_initialization_success_preprod(self):
         """Test successful daemon initialization in preprod environment."""
@@ -96,11 +99,10 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                 self.assertTrue(daemon.running)
                 self.assertEqual(daemon.interval, 60)
                 self.assertEqual(len(daemon.devices), 4)
-                # Verify service factory was called
-                mock_service_factory.assert_called_once()
+                self.assertEqual(daemon.service_cache, {})
 
-    def test_daemon_initialization_missing_credentials(self):
-        """Test daemon initialization with missing credentials."""
+    def test_daemon_initialization_missing_credentials_is_lazy(self):
+        """Missing SwitchBot credentials should not crash daemon initialization."""
         # Import here to avoid Django configuration issues
         with patch("scripts.temperature_daemon.django.setup"):
             with patch(
@@ -116,13 +118,11 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                 # Remove credentials from environment
                 with patch.dict(os.environ, {}, clear=True):
                     with patch.dict(os.environ, {"ENVIRONMENT": "production"}):
-                        with self.assertRaises(ValueError) as context:
-                            TemperatureDaemon()
+                        daemon = TemperatureDaemon()
 
-                        self.assertIn(
-                            "SWITCHBOT_TOKEN and SWITCHBOT_SECRET must be set",
-                            str(context.exception),
-                        )
+                self.assertTrue(daemon.running)
+                self.assertEqual(len(daemon.devices), 4)
+                self.assertIsNone(daemon.get_device_status("living_room_thermometer"))
 
     def test_daemon_initialization_with_default_macs(self):
         """Test daemon initialization with default MAC addresses."""
@@ -150,13 +150,19 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                         daemon = TemperatureDaemon()
 
                 # Verify default MAC addresses are used
-                expected_devices = {
+                expected_identifiers = {
                     "living_room_thermometer": "D40E84863006",
                     "bedroom_thermometer": "D40E84861814",
                     "office_thermometer": "D628EA1C498F",
                     "outdoor_thermometer": "D40E84064570",
                 }
-                self.assertEqual(daemon.devices, expected_devices)
+                self.assertEqual(
+                    {
+                        key: config["identifier"]
+                        for key, config in daemon.devices.items()
+                    },
+                    expected_identifiers,
+                )
 
     def test_daemon_initialization_with_custom_macs(self):
         """Test daemon initialization with custom MAC addresses from environment."""
@@ -186,13 +192,19 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                     daemon = TemperatureDaemon()
 
                 # Verify custom MAC addresses are used
-                expected_devices = {
+                expected_identifiers = {
                     "living_room_thermometer": "CUSTOM001",
                     "bedroom_thermometer": "CUSTOM002",
                     "office_thermometer": "CUSTOM003",
                     "outdoor_thermometer": "CUSTOM004",
                 }
-                self.assertEqual(daemon.devices, expected_devices)
+                self.assertEqual(
+                    {
+                        key: config["identifier"]
+                        for key, config in daemon.devices.items()
+                    },
+                    expected_identifiers,
+                )
 
     def test_device_configuration_structure(self):
         """Test that device configuration has the expected structure."""
@@ -218,13 +230,15 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                 }
                 self.assertEqual(set(daemon.devices.keys()), expected_device_names)
 
-                # Verify all MAC addresses are strings
-                for device_name, mac_address in daemon.devices.items():
-                    self.assertIsInstance(mac_address, str)
+                # Verify all identifiers are strings and include device metadata
+                for device_name, config in daemon.devices.items():
+                    self.assertIsInstance(config["identifier"], str)
                     self.assertTrue(
-                        len(mac_address) > 0,
-                        f"MAC address for {device_name} should not be empty",
+                        len(config["identifier"]) > 0,
+                        f"Identifier for {device_name} should not be empty",
                     )
+                    self.assertEqual(config["device_type"], "switchbot")
+                    self.assertIn("location", config)
 
 
 class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
@@ -296,6 +310,11 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         """Test successful humidity reading."""
         humidity = self.daemon.get_humidity("living_room_thermometer")
         self.assertEqual(humidity, 65.0)
+
+    def test_get_device_status_success(self):
+        """Test successful status retrieval for a configured device."""
+        status = self.daemon.get_device_status("living_room_thermometer")
+        self.assertEqual(status, {"temperature": 22.5, "humidity": 65.0})
 
     def test_get_temperature_device_not_found(self):
         """Test temperature reading from non-existent device."""
@@ -445,25 +464,19 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
 class TemperatureDaemonMainLoopTests(TemperatureDaemonTestCase):
     """Test daemon main loop functionality."""
 
-    def test_daemon_environment_service_selection(self):
-        """Test that daemon selects correct service based on environment."""
+    def test_daemon_switchbot_service_is_loaded_lazily(self):
+        """SwitchBot service should only be created when a SwitchBot device is read."""
         with patch("scripts.temperature_daemon.django.setup"):
             from scripts.temperature_daemon import TemperatureDaemon
 
-            # Test production environment
             with patch.dict(os.environ, {"ENVIRONMENT": "production"}):
                 with patch(
                     "scripts.temperature_daemon.get_switchbot_service"
                 ) as mock_factory:
-                    _ = TemperatureDaemon()
-                    mock_factory.assert_called_once()
-
-            # Test preprod environment
-            with patch.dict(os.environ, {"ENVIRONMENT": "preprod"}):
-                with patch(
-                    "scripts.temperature_daemon.get_switchbot_service"
-                ) as mock_factory:
-                    _ = TemperatureDaemon()
+                    daemon = TemperatureDaemon()
+                    mock_factory.assert_not_called()
+                    mock_factory.return_value = MockSwitchBotService()
+                    daemon.get_device_status("living_room_thermometer")
                     mock_factory.assert_called_once()
 
     def test_preprod_service_returns_random_values(self):
@@ -499,3 +512,36 @@ class TemperatureDaemonMainLoopTests(TemperatureDaemonTestCase):
                 self.assertIn("temperature", status)
                 self.assertIn("humidity", status)
                 self.assertIn("battery", status)
+
+    def test_daemon_ignores_host_collected_ble_devices(self):
+        """Ruuvi and Govee devices should be skipped by the Docker daemon."""
+        Device.objects.create(
+            name="Garage Ruuvi",
+            location="Garage",
+            device_type="ruuvi",
+            mac_address="AA:BB:CC:DD:EE:FF",
+            is_active=True,
+        )
+        Device.objects.create(
+            name="Landing Govee",
+            location="Landing",
+            device_type="govee",
+            mac_address="11:22:33:44:55:66",
+            is_active=True,
+        )
+
+        with patch("scripts.temperature_daemon.django.setup"):
+            with patch(
+                "scripts.temperature_daemon.get_switchbot_service"
+            ) as switchbot_factory:
+                from scripts.temperature_daemon import TemperatureDaemon
+
+                with patch.dict(
+                    os.environ,
+                    {"ENVIRONMENT": "production"},
+                    clear=True,
+                ):
+                    daemon = TemperatureDaemon()
+
+                self.assertEqual(len(daemon.devices), 0)
+                switchbot_factory.assert_not_called()

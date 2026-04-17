@@ -40,7 +40,9 @@ logger = logging.getLogger(__name__)
 
 
 class TemperatureDaemon:
-    """A daemon to periodically read temperature from SwitchBot devices and store it in the Django database."""
+    """A daemon to periodically read temperature data from SwitchBot devices."""
+
+    HOST_COLLECTED_DEVICE_TYPES = {"govee", "ruuvi", "manual"}
 
     def __init__(self):
         self.running = True
@@ -124,8 +126,7 @@ class TemperatureDaemon:
         signal.signal(signal.SIGINT, self._signal_handler)
         signal.signal(signal.SIGTERM, self._signal_handler)
 
-        # Initialize SwitchBot service using shared factory
-        self.switchbot_service = get_switchbot_service()
+        self.service_cache = {}
 
         # Initialize devices (now all required attributes are available)
         self._init_devices()
@@ -174,16 +175,27 @@ class TemperatureDaemon:
     def _check_hub_api_connectivity(self) -> bool:
         """Check SwitchBot API connectivity by making a simple API call."""
         try:
-            # Try to get status from the first available device - lightweight check
-            if not self.devices:
-                logger.warning("No devices configured for API connectivity check")
+            switchbot_devices = self._get_devices_by_type("switchbot")
+            if not switchbot_devices:
+                logger.info(
+                    "No SwitchBot devices configured, skipping API connectivity check"
+                )
                 return False
 
-            test_device = next(iter(self.devices.keys()))
-            mac_address = self.devices[test_device]
+            switchbot_service = self._get_service("switchbot")
+            if switchbot_service is None:
+                return False
+
+            test_device = next(iter(switchbot_devices.values()))
+            mac_address = test_device.get("identifier")
+            if not mac_address:
+                logger.warning(
+                    "SwitchBot device missing identifier for API connectivity check"
+                )
+                return False
 
             # Make a quick status call to test API connectivity
-            device = self.switchbot_service.connect(mac_address)
+            device = switchbot_service.connect(mac_address)
             status = device.status()
 
             if status is not None:
@@ -258,24 +270,133 @@ class TemperatureDaemon:
             logger.error(f"Error during connectivity checks: {e}")
             return results
 
+    def _build_fallback_device_configs(self) -> Dict[str, Dict[str, str]]:
+        """Build backward-compatible SwitchBot device configs from environment variables."""
+        location_map = {
+            "living_room_thermometer": "Living Room",
+            "bedroom_thermometer": "Bedroom",
+            "office_thermometer": "Office",
+            "outdoor_thermometer": "Outdoor",
+        }
+
+        return {
+            device_key: {
+                "identifier": mac_address,
+                "location": location_map.get(device_key, "Unknown"),
+                "device_type": "switchbot",
+                "name": device_key,
+            }
+            for device_key, mac_address in get_device_configs().items()
+            if mac_address
+        }
+
+    def _load_database_devices(self) -> Dict[str, Dict[str, str]]:
+        """Load active SwitchBot devices from the Device model."""
+        from homepage.models import Device
+
+        active_devices = list(
+            Device.objects.filter(is_active=True).order_by("location", "name")
+        )
+
+        if not active_devices:
+            return {}
+
+        host_collected_devices = [
+            f"{device.name} ({device.device_type})"
+            for device in active_devices
+            if device.device_type in self.HOST_COLLECTED_DEVICE_TYPES
+        ]
+        if host_collected_devices:
+            logger.info(
+                "Skipping host-collected devices in temperature daemon: %s",
+                host_collected_devices,
+            )
+
+        devices = {}
+        for device in active_devices:
+            if device.device_type != "switchbot":
+                continue
+
+            if not device.mac_address:
+                logger.warning(
+                    "Skipping device %s because no identifier is configured",
+                    device.name,
+                )
+                continue
+
+            device_key = f"device_{device.pk}"
+            devices[device_key] = {
+                "identifier": device.mac_address or "",
+                "location": device.location,
+                "device_type": device.device_type,
+                "name": device.name,
+            }
+
+        return devices
+
     def _init_devices(self):
-        """Initialize device configuration by storing MAC addresses."""
-        # Use shared device configuration
-        self.devices = get_device_configs()
+        """Initialize device configuration from the database or legacy env vars."""
+        database_devices = self._load_database_devices()
+        if database_devices:
+            self.devices = database_devices
+        else:
+            from homepage.models import Device
+
+            if Device.objects.filter(is_active=True).exists():
+                self.devices = {}
+            else:
+                self.devices = self._build_fallback_device_configs()
+
+        if not self._has_devices_of_type("switchbot") and self._flatline_active:
+            self._recent_cycle_signatures.clear()
+            self._clear_flatline_mode()
 
         logger.info(
-            f"Configured {len(self.devices)} devices: {list(self.devices.keys())}"
+            "Configured %s devices: %s",
+            len(self.devices),
+            [
+                f"{config['name']} ({config['device_type']})"
+                for config in self.devices.values()
+            ],
         )
+
+    def _get_devices_by_type(self, device_type: str) -> Dict[str, Dict[str, str]]:
+        return {
+            device_key: config
+            for device_key, config in self.devices.items()
+            if config.get("device_type") == device_type
+        }
+
+    def _has_devices_of_type(self, device_type: str) -> bool:
+        return any(
+            config.get("device_type") == device_type for config in self.devices.values()
+        )
+
+    def _get_service(self, device_type: str):
+        if device_type in self.service_cache:
+            return self.service_cache[device_type]
+
+        try:
+            if device_type == "switchbot":
+                service = get_switchbot_service()
+            else:
+                service = None
+        except Exception as exc:
+            logger.error("Failed to initialize %s service: %s", device_type, exc)
+            service = None
+
+        self.service_cache[device_type] = service
+        return service
 
     def _build_cycle_signature(
         self, cycle_readings: Dict[str, Dict[str, Optional[float]]]
     ):
         """Build a normalized cycle snapshot used for flatline detection."""
-        if not cycle_readings or len(cycle_readings) != len(self.devices):
+        if not cycle_readings:
             return None
 
         signature = []
-        for device_name in sorted(self.devices.keys()):
+        for device_name in sorted(cycle_readings.keys()):
             reading = cycle_readings.get(device_name)
             if not reading:
                 return None
@@ -295,7 +416,7 @@ class TemperatureDaemon:
 
         return tuple(signature)
 
-    def _activate_flatline_mode(self, signature) -> None:
+    def _activate_flatline_mode(self, device_names, signature) -> None:
         """Enable flatline guard and surface API issue in daemon status."""
         if self._flatline_active and self._flatline_signature == signature:
             return
@@ -305,7 +426,7 @@ class TemperatureDaemon:
         self._flatline_started_at = datetime.now()
 
         signature_map = {}
-        for device_name, pair in zip(sorted(self.devices.keys()), signature):
+        for device_name, pair in zip(sorted(device_names), signature):
             signature_map[device_name] = {
                 "temperature": pair[0],
                 "humidity": pair[1],
@@ -366,7 +487,7 @@ class TemperatureDaemon:
         )
 
         if is_identical_window:
-            self._activate_flatline_mode(signature)
+            self._activate_flatline_mode(cycle_readings.keys(), signature)
             return True
 
         if self._flatline_active and signature != self._flatline_signature:
@@ -377,29 +498,53 @@ class TemperatureDaemon:
     def _store_cycle_readings(
         self, cycle_readings: Dict[str, Dict[str, Optional[float]]]
     ) -> bool:
-        """Persist a cycle of readings unless flatline guard is active."""
-        flatline_active = self._update_flatline_state(cycle_readings)
+        """Persist a cycle of readings, keeping SwitchBot flatline checks isolated."""
+        switchbot_readings = {
+            device_name: reading
+            for device_name, reading in cycle_readings.items()
+            if self.devices.get(device_name, {}).get("device_type") == "switchbot"
+        }
+        other_readings = {
+            device_name: reading
+            for device_name, reading in cycle_readings.items()
+            if self.devices.get(device_name, {}).get("device_type") != "switchbot"
+        }
 
-        if flatline_active:
-            if cycle_readings:
-                logger.warning(
-                    "SwitchBot flatline guard active, skipping database writes this cycle"
-                )
-                return True
-            return False
+        flatline_active = False
+        if switchbot_readings:
+            flatline_active = self._update_flatline_state(switchbot_readings)
+        elif self._flatline_active:
+            self._recent_cycle_signatures.clear()
+            self._clear_flatline_mode()
 
         cycle_success = False
-        for device_name, reading in cycle_readings.items():
+
+        if flatline_active:
+            logger.warning(
+                "SwitchBot flatline guard active, skipping SwitchBot database writes this cycle"
+            )
+            if switchbot_readings:
+                cycle_success = True
+        else:
+            for device_name, reading in switchbot_readings.items():
+                temperature = reading.get("temperature")
+                if temperature is None:
+                    continue
+
+                humidity = reading.get("humidity")
+
+                success = self.store_temperature(device_name, temperature, humidity)
+                if success:
+                    cycle_success = True
+
+        for device_name, reading in other_readings.items():
             temperature = reading.get("temperature")
             if temperature is None:
                 continue
 
             humidity = reading.get("humidity")
-            humidity_for_storage = humidity if humidity is not None else 0
 
-            success = self.store_temperature(
-                device_name, temperature, humidity=humidity_for_storage
-            )
+            success = self.store_temperature(device_name, temperature, humidity)
             if success:
                 cycle_success = True
 
@@ -499,132 +644,148 @@ class TemperatureDaemon:
             self.status["next_retry_interval"] = None
             self._update_status()
 
-    def get_temperature(self, device_name) -> Optional[float]:
-        """Get temperature reading from a device with error handling and validation."""
-        mac_address = self.devices.get(device_name)
-        if not mac_address:
-            logger.error(f"Device {device_name} not found")
+    def _validate_temperature(
+        self, device_name: str, temperature: Optional[float]
+    ) -> bool:
+        if temperature is None:
+            logger.warning("No temperature reading from %s", device_name)
+            return False
+
+        if not (-50 <= temperature <= 70):
+            logger.warning(
+                "Invalid temperature reading from %s: %s°C",
+                device_name,
+                temperature,
+            )
+            return False
+
+        return True
+
+    def _validate_humidity(self, device_name: str, humidity: Optional[float]) -> bool:
+        if humidity is None:
+            return True
+
+        if not (0 <= humidity <= 100):
+            logger.warning(
+                "Invalid humidity reading from %s: %s%%",
+                device_name,
+                humidity,
+            )
+            return False
+
+        return True
+
+    def get_device_status(
+        self, device_name: str
+    ) -> Optional[Dict[str, Optional[float]]]:
+        """Get a validated status payload for a configured device."""
+        device_config = self.devices.get(device_name)
+        if not device_config:
+            logger.error("Device %s not found", device_name)
             return None
 
-        max_attempts = 3  # Maximum retry attempts for data collection
+        device_type = device_config.get("device_type")
+        identifier = device_config.get("identifier")
+
+        if not device_type:
+            logger.error("Device %s has no configured device type", device_name)
+            return None
+
+        if device_type in self.HOST_COLLECTED_DEVICE_TYPES:
+            logger.info(
+                "Skipping host-collected device %s during daemon polling",
+                device_name,
+            )
+            return None
+
+        if not identifier:
+            logger.error("Device %s has no configured identifier", device_name)
+            return None
+
+        service = self._get_service(device_type)
+        if service is None:
+            logger.error("No service available for device type %s", device_type)
+            return None
+
+        max_attempts = 3 if device_type == "switchbot" else 1
 
         for attempt in range(max_attempts):
             try:
-                temperature = self.switchbot_service.get_temperature(mac_address)
-
-                if temperature is None:
-                    logger.warning(f"No temperature reading from {device_name}")
+                status = service.get_device_status(identifier)
+                if status is None:
+                    logger.warning("No device status returned from %s", device_name)
                     return None
 
-                # Validate temperature range (reasonable for indoor/outdoor temps)
-                if not (-50 <= temperature <= 70):
-                    logger.warning(
-                        f"Invalid temperature reading from {device_name}: {temperature}°C"
-                    )
+                temperature = status.get("temperature")
+                humidity = status.get("humidity")
+
+                if not self._validate_temperature(device_name, temperature):
                     return None
 
-                # Success - reset rate limit state if this was after retries
-                if attempt > 0:
+                if not self._validate_humidity(device_name, humidity):
+                    return None
+
+                if device_type == "switchbot" and attempt > 0:
                     self._reset_rate_limit_state()
 
-                return temperature
+                return {
+                    "temperature": temperature,
+                    "humidity": humidity,
+                }
 
-            except Exception as e:
-                error_str = str(e).lower()
+            except Exception as exc:
+                error_str = str(exc).lower()
 
-                # Handle rate limiting with exponential backoff
-                if "429" in str(e) or "rate limit" in error_str:
-                    if attempt < max_attempts - 1:  # Don't retry on last attempt
+                if device_type == "switchbot" and (
+                    "429" in str(exc) or "rate limit" in error_str
+                ):
+                    if attempt < max_attempts - 1:
                         logger.warning(
-                            f"Rate limit during temperature reading for {device_name} (attempt {attempt + 1}/{max_attempts})"
+                            "Rate limit during status reading for %s (attempt %s/%s)",
+                            device_name,
+                            attempt + 1,
+                            max_attempts,
                         )
                         self._handle_rate_limit_error(
-                            f"temperature reading for {device_name}"
+                            f"status reading for {device_name}"
                         )
-                        continue  # Retry after backoff
-                    else:
-                        logger.error(
-                            f"Failed to get temperature from {device_name} after {max_attempts} attempts due to rate limiting"
-                        )
-                        return None
+                        continue
 
-                # Handle authentication errors - service handles retry internally
-                elif "401" in str(e) or "authentication" in error_str:
-                    logger.warning(
-                        f"Authentication error for {device_name} - service will handle retry"
+                    logger.error(
+                        "Failed to get status from %s after %s attempts due to rate limiting",
+                        device_name,
+                        max_attempts,
                     )
                     return None
-                else:
-                    # Other errors - log and return None
-                    logger.error(f"Error reading temperature from {device_name}: {e}")
+
+                if device_type == "switchbot" and (
+                    "401" in str(exc) or "authentication" in error_str
+                ):
+                    logger.warning(
+                        "Authentication error for %s - service will handle retry",
+                        device_name,
+                    )
                     return None
 
+                logger.error("Error reading status from %s: %s", device_name, exc)
+                return None
+
         return None
+
+    def get_temperature(self, device_name) -> Optional[float]:
+        status = self.get_device_status(device_name)
+        if not status:
+            return None
+        return status.get("temperature")
 
     def get_humidity(self, device_name) -> Optional[float]:
-        """Get humidity reading from a device with error handling and validation."""
-        mac_address = self.devices.get(device_name)
-        if not mac_address:
-            logger.error(f"Device {device_name} not found")
+        status = self.get_device_status(device_name)
+        if not status:
             return None
-
-        max_attempts = 3  # Maximum retry attempts for data collection
-
-        for attempt in range(max_attempts):
-            try:
-                humidity = self.switchbot_service.get_humidity(mac_address)
-
-                if humidity is None:
-                    logger.warning(f"No humidity reading from {device_name}")
-                    return None
-
-                # Validate humidity range (0-100%)
-                if not (0 <= humidity <= 100):
-                    logger.warning(
-                        f"Invalid humidity reading from {device_name}: {humidity}%"
-                    )
-                    return None
-
-                # Success - reset rate limit state if this was after retries
-                if attempt > 0:
-                    self._reset_rate_limit_state()
-
-                return humidity
-
-            except Exception as e:
-                error_str = str(e).lower()
-
-                # Handle rate limiting with exponential backoff
-                if "429" in str(e) or "rate limit" in error_str:
-                    if attempt < max_attempts - 1:  # Don't retry on last attempt
-                        logger.warning(
-                            f"Rate limit during humidity reading for {device_name} (attempt {attempt + 1}/{max_attempts})"
-                        )
-                        self._handle_rate_limit_error(
-                            f"humidity reading for {device_name}"
-                        )
-                        continue  # Retry after backoff
-                    else:
-                        logger.error(
-                            f"Failed to get humidity from {device_name} after {max_attempts} attempts due to rate limiting"
-                        )
-                        return None
-
-                # Handle authentication errors - service handles retry internally
-                elif "401" in str(e) or "authentication" in error_str:
-                    logger.warning(
-                        f"Authentication error for {device_name} - service will handle retry"
-                    )
-                    return None
-                else:
-                    # Other errors - log and return None
-                    logger.error(f"Error reading humidity from {device_name}: {e}")
-                    return None
-
-        return None
+        return status.get("humidity")
 
     def store_temperature(
-        self, device_name: str, temperature: float, humidity: float
+        self, device_name: str, temperature: float, humidity: Optional[float]
     ) -> bool:
         """Store temperature reading in database with error handling and validation."""
         try:
@@ -646,17 +807,11 @@ class TemperatureDaemon:
                 )
                 return False
 
-            location_map = {
-                "living_room_thermometer": "Living Room",
-                "bedroom_thermometer": "Bedroom",
-                "office_thermometer": "Office",
-                "outdoor_thermometer": "Outdoor",
-            }
-
-            location = location_map.get(device_name, "Unknown")
+            device_config = self.devices.get(device_name, {})
+            location = device_config.get("location", "Unknown")
 
             if location == "Unknown":
-                logger.warning(f"Unknown device name: {device_name}")
+                logger.warning("Unknown device name: %s", device_name)
 
             # Use atomic transaction for data integrity
             with transaction.atomic():
@@ -671,7 +826,10 @@ class TemperatureDaemon:
                 temperature_record.save()
 
             logger.info(
-                f"Stored temperature {temperature}°C for {location}, humidity {humidity}%"
+                "Stored temperature %s°C for %s, humidity %s%%",
+                temperature,
+                location,
+                humidity,
             )
             return True
 
@@ -706,7 +864,9 @@ class TemperatureDaemon:
                         logger.error(f"Error during device re-initialization: {e}")
 
                 # Perform connectivity checks periodically (every 5 iterations or on first run)
-                if self.iteration_counter == 1 or self.iteration_counter % 5 == 0:
+                if self._has_devices_of_type("switchbot") and (
+                    self.iteration_counter == 1 or self.iteration_counter % 5 == 0
+                ):
                     logger.info("Performing SwitchBot connectivity checks...")
                     connectivity_results = self._perform_connectivity_checks()
                     connectivity_checked_at = datetime.now().isoformat()
@@ -749,13 +909,12 @@ class TemperatureDaemon:
                 if self.devices:
                     for device_name in self.devices.keys():
                         try:
-                            temperature = self.get_temperature(device_name)
-                            humidity = self.get_humidity(device_name)
+                            device_status = self.get_device_status(device_name)
 
-                            if temperature is not None:
+                            if device_status is not None:
                                 cycle_readings[device_name] = {
-                                    "temperature": temperature,
-                                    "humidity": humidity,
+                                    "temperature": device_status.get("temperature"),
+                                    "humidity": device_status.get("humidity"),
                                 }
                             else:
                                 logger.warning(

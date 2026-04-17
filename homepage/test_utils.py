@@ -77,6 +77,10 @@ class MockTestSwitchBotService(MockSwitchBotService):
         return None
 
 
+class MockRuuviService(MockSwitchBotService):
+    """Mock Ruuvi service using the same status contract as other sensor services."""
+
+
 class TemperatureTestMixin:
     """Mixin class providing common test utilities for temperature tests."""
 
