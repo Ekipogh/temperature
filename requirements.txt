@@ -4,6 +4,7 @@ sqlparse>=0.5.4  # Security: CVE fix
 
 # WSGI server for production
 gunicorn>=20.1.0
+whitenoise>=6.9.0
 
 # SwitchBot integration
 python-switchbot
