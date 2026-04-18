@@ -12,36 +12,42 @@ from homepage.models import Device, Temperature
 
 # Optional import for SwitchBot service
 try:
-    from services.switchbot_service import (
-        get_location_mac_mapping,
-        get_switchbot_service,
-    )
+    from services.switchbot_service import get_switchbot_service
 
     SWITCHBOT_AVAILABLE = True
 except ImportError:
     SWITCHBOT_AVAILABLE = False
 
-    def get_location_mac_mapping():
-        return {}
-
     get_switchbot_service = None
 
 
 def get_active_locations():
-    """Get list of active locations from Device model or fallback to existing data."""
+    """Get the current dashboard locations from the database."""
     try:
-        # Try to get locations from Device model first
-        active_devices = Device.objects.filter(is_active=True)
+        active_devices = Device.objects.filter(is_active=True).order_by("location")
         if active_devices.exists():
             return list(active_devices.values_list("location", flat=True).distinct())
     except Exception as e:
         print(f"Error fetching active locations: {e}")
 
-    # Fallback to existing locations in Temperature data
-    # Use set() to ensure uniqueness in case distinct() doesn't work properly
-    existing_locations = Temperature.objects.values_list("location", flat=True)
-    unique_locations = list(set(existing_locations))
-    return unique_locations
+    return list(
+        Temperature.objects.order_by("location")
+        .values_list("location", flat=True)
+        .distinct()
+    )
+
+
+def get_latest_temperatures(locations):
+    """Return the latest reading for each requested location."""
+    latest_data = []
+    for location in locations:
+        latest = (
+            Temperature.objects.filter(location=location).order_by("-timestamp").first()
+        )
+        if latest:
+            latest_data.append(latest)
+
+    return latest_data
 
 
 def get_active_devices():
@@ -67,8 +73,7 @@ def get_switchbot_devices():
         return device_map
     except Exception as e:
         print(f"Error fetching SwitchBot devices: {e}")
-        # Fallback to old hardcoded mapping if needed
-        return get_location_mac_mapping()
+        return {}
 
 
 def get_daemon_status():
@@ -259,46 +264,14 @@ def home(request):
 
 
 def basic(request):
-    living_temp = (
-        Temperature.objects.filter(location="Living Room")
-        .order_by("-timestamp")
-        .first()
-    )
-    bedroom_temp = (
-        Temperature.objects.filter(location="Bedroom").order_by("-timestamp").first()
-    )
-    office_temp = (
-        Temperature.objects.filter(location="Office").order_by("-timestamp").first()
-    )
-    outdoor_temp = (
-        Temperature.objects.filter(location="Outdoor").order_by("-timestamp").first()
-    )
-
     temeperature_data = [
         {
-            "location": "Living Room",
-            "temperature": living_temp.temperature if living_temp else None,
-            "timestamp": living_temp.timestamp if living_temp else None,
-            "humidity": living_temp.humidity if living_temp else None,
-        },
-        {
-            "location": "Bedroom",
-            "temperature": bedroom_temp.temperature if bedroom_temp else None,
-            "timestamp": bedroom_temp.timestamp if bedroom_temp else None,
-            "humidity": bedroom_temp.humidity if bedroom_temp else None,
-        },
-        {
-            "location": "Office",
-            "temperature": office_temp.temperature if office_temp else None,
-            "timestamp": office_temp.timestamp if office_temp else None,
-            "humidity": office_temp.humidity if office_temp else None,
-        },
-        {
-            "location": "Outdoor",
-            "temperature": outdoor_temp.temperature if outdoor_temp else None,
-            "timestamp": outdoor_temp.timestamp if outdoor_temp else None,
-            "humidity": outdoor_temp.humidity if outdoor_temp else None,
-        },
+            "location": latest.location,
+            "temperature": latest.temperature,
+            "timestamp": latest.timestamp,
+            "humidity": latest.humidity,
+        }
+        for latest in get_latest_temperatures(get_active_locations())
     ]
     return render(
         request, "homepage/basic.html", {"temeperature_data": temeperature_data}
@@ -320,28 +293,16 @@ def temeperature_data(request):
 
     # Always return the latest data from database
     # Fix: Use a more robust approach to get distinct locations
-    current_data = []
-
-    # Get unique locations first using a more reliable method
-    # unique_locations = set(
-    #     Temperature.objects.values_list('location', flat=True))
-
-    unique_locations = get_active_locations()
-
-    for location in unique_locations:
-        latest = (
-            Temperature.objects.filter(location=location).order_by("-timestamp").first()
-        )
-        if latest:
-            current_data.append(
-                {
-                    "pk": latest.pk,
-                    "timestamp": latest.timestamp.isoformat(),
-                    "location": latest.location,
-                    "temperature": latest.temperature,
-                    "humidity": latest.humidity,
-                }
-            )
+    current_data = [
+        {
+            "pk": latest.pk,
+            "timestamp": latest.timestamp.isoformat(),
+            "location": latest.location,
+            "temperature": latest.temperature,
+            "humidity": latest.humidity,
+        }
+        for latest in get_latest_temperatures(get_active_locations())
+    ]
 
     return JsonResponse(current_data, safe=False)
 
@@ -351,7 +312,11 @@ def historical_data(request):
     hours = int(request.GET.get("hours", 24))
     since = timezone.now() - timedelta(hours=hours)
 
-    readings = Temperature.objects.filter(timestamp__gte=since).order_by("timestamp")
+    readings = Temperature.objects.filter(timestamp__gte=since)
+    active_locations = get_active_locations()
+    if active_locations:
+        readings = readings.filter(location__in=active_locations)
+    readings = readings.order_by("timestamp")
 
     # Group data by location
     data_by_location = {}

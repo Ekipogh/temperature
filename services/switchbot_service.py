@@ -185,24 +185,3 @@ def get_switchbot_service() -> SwitchBotService:
     else:
         logger.info("Using production SwitchBot service")
         return SwitchBotService()
-
-
-def get_device_configs() -> Dict[str, str]:
-    """Get device configuration from environment variables."""
-    return {
-        "living_room_thermometer": os.getenv("LIVING_ROOM_MAC", "D40E84863006"),
-        "bedroom_thermometer": os.getenv("BEDROOM_MAC", "D40E84861814"),
-        "office_thermometer": os.getenv("OFFICE_MAC", "D628EA1C498F"),
-        "outdoor_thermometer": os.getenv("OUTDOOR_MAC", "D40E84064570"),
-    }
-
-
-def get_location_mac_mapping() -> Dict[str, str]:
-    """Get a mapping of human-readable location names to MAC addresses."""
-    device_configs = get_device_configs()
-    return {
-        "Living Room": device_configs["living_room_thermometer"],
-        "Bedroom": device_configs["bedroom_thermometer"],
-        "Office": device_configs["office_thermometer"],
-        "Outdoor": device_configs["outdoor_thermometer"],
-    }

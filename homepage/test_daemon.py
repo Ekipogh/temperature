@@ -27,14 +27,46 @@ class TemperatureDaemonTestCase(TestCase):
             {
                 "SWITCHBOT_TOKEN": "test_token",
                 "SWITCHBOT_SECRET": "test_secret",
-                "LIVING_ROOM_MAC": "MAC001",
-                "BEDROOM_MAC": "MAC002",
-                "OFFICE_MAC": "MAC003",
-                "OUTDOOR_MAC": "MAC004",
                 "TEMPERATURE_INTERVAL": "60",
             },
         )
         self.env_patcher.start()
+
+        Device.objects.all().delete()
+        self.switchbot_devices = [
+            Device.objects.create(
+                name="Living Room Sensor",
+                location="Living Room",
+                device_type="switchbot",
+                mac_address="MAC001",
+                is_active=True,
+            ),
+            Device.objects.create(
+                name="Bedroom Sensor",
+                location="Bedroom",
+                device_type="switchbot",
+                mac_address="MAC002",
+                is_active=True,
+            ),
+            Device.objects.create(
+                name="Office Sensor",
+                location="Office",
+                device_type="switchbot",
+                mac_address="MAC003",
+                is_active=True,
+            ),
+            Device.objects.create(
+                name="Outdoor Sensor",
+                location="Outdoor",
+                device_type="switchbot",
+                mac_address="MAC004",
+                is_active=True,
+            ),
+        ]
+        self.device_keys_by_location = {
+            device.location: f"device_{device.pk}" for device in self.switchbot_devices
+        }
+        self.primary_device_key = self.device_keys_by_location["Living Room"]
 
         # Create a temporary log file for testing
         self.temp_log = tempfile.NamedTemporaryFile(delete=False, suffix=".log")
@@ -122,10 +154,10 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
 
                 self.assertTrue(daemon.running)
                 self.assertEqual(len(daemon.devices), 4)
-                self.assertIsNone(daemon.get_device_status("living_room_thermometer"))
+                self.assertIsNone(daemon.get_device_status(self.primary_device_key))
 
-    def test_daemon_initialization_with_default_macs(self):
-        """Test daemon initialization with default MAC addresses."""
+    def test_daemon_initialization_uses_database_identifiers(self):
+        """Database-configured devices should be used as the source of truth."""
         # Import here to avoid Django configuration issues
         with patch("scripts.temperature_daemon.django.setup"):
             with patch(
@@ -137,7 +169,6 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                 mock_service = MockSwitchBotService()
                 mock_service_factory.return_value = mock_service
 
-                # Remove all MAC environment variables to test defaults
                 with patch.dict(os.environ, {}, clear=True):
                     with patch.dict(
                         os.environ,
@@ -149,23 +180,19 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                     ):
                         daemon = TemperatureDaemon()
 
-                # Verify default MAC addresses are used
-                expected_identifiers = {
-                    "living_room_thermometer": "D40E84863006",
-                    "bedroom_thermometer": "D40E84861814",
-                    "office_thermometer": "D628EA1C498F",
-                    "outdoor_thermometer": "D40E84064570",
-                }
                 self.assertEqual(
                     {
                         key: config["identifier"]
                         for key, config in daemon.devices.items()
                     },
-                    expected_identifiers,
+                    {
+                        f"device_{device.pk}": device.mac_address
+                        for device in self.switchbot_devices
+                    },
                 )
 
-    def test_daemon_initialization_with_custom_macs(self):
-        """Test daemon initialization with custom MAC addresses from environment."""
+    def test_daemon_initialization_ignores_legacy_env_device_list(self):
+        """Legacy environment MAC variables should not define the daemon device list."""
         # Import here to avoid Django configuration issues
         with patch("scripts.temperature_daemon.django.setup"):
             with patch(
@@ -177,7 +204,6 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                 mock_service = MockSwitchBotService()
                 mock_service_factory.return_value = mock_service
 
-                # Set custom MAC addresses
                 custom_env = {
                     "SWITCHBOT_TOKEN": "test_token",
                     "SWITCHBOT_SECRET": "test_secret",
@@ -191,19 +217,15 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
                 with patch.dict(os.environ, custom_env):
                     daemon = TemperatureDaemon()
 
-                # Verify custom MAC addresses are used
-                expected_identifiers = {
-                    "living_room_thermometer": "CUSTOM001",
-                    "bedroom_thermometer": "CUSTOM002",
-                    "office_thermometer": "CUSTOM003",
-                    "outdoor_thermometer": "CUSTOM004",
-                }
                 self.assertEqual(
                     {
                         key: config["identifier"]
                         for key, config in daemon.devices.items()
                     },
-                    expected_identifiers,
+                    {
+                        f"device_{device.pk}": device.mac_address
+                        for device in self.switchbot_devices
+                    },
                 )
 
     def test_device_configuration_structure(self):
@@ -223,10 +245,7 @@ class TemperatureDaemonInitializationTests(TemperatureDaemonTestCase):
 
                 # Verify all expected devices are present
                 expected_device_names = {
-                    "living_room_thermometer",
-                    "bedroom_thermometer",
-                    "office_thermometer",
-                    "outdoor_thermometer",
+                    f"device_{device.pk}" for device in self.switchbot_devices
                 }
                 self.assertEqual(set(daemon.devices.keys()), expected_device_names)
 
@@ -295,25 +314,37 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
     def _mixed_cycle_readings(self) -> dict:
         """Create a realistic fixed snapshot with different values per device."""
         return {
-            "living_room_thermometer": {"temperature": 19.5, "humidity": 49.0},
-            "bedroom_thermometer": {"temperature": 20.1, "humidity": 47.0},
-            "office_thermometer": {"temperature": 23.2, "humidity": 44.0},
-            "outdoor_thermometer": {"temperature": 8.3, "humidity": 80.0},
+            self.device_keys_by_location["Living Room"]: {
+                "temperature": 19.5,
+                "humidity": 49.0,
+            },
+            self.device_keys_by_location["Bedroom"]: {
+                "temperature": 20.1,
+                "humidity": 47.0,
+            },
+            self.device_keys_by_location["Office"]: {
+                "temperature": 23.2,
+                "humidity": 44.0,
+            },
+            self.device_keys_by_location["Outdoor"]: {
+                "temperature": 8.3,
+                "humidity": 80.0,
+            },
         }
 
     def test_get_temperature_success(self):
         """Test successful temperature reading."""
-        temperature = self.daemon.get_temperature("living_room_thermometer")
+        temperature = self.daemon.get_temperature(self.primary_device_key)
         self.assertEqual(temperature, 22.5)
 
     def test_get_humidity_success(self):
         """Test successful humidity reading."""
-        humidity = self.daemon.get_humidity("living_room_thermometer")
+        humidity = self.daemon.get_humidity(self.primary_device_key)
         self.assertEqual(humidity, 65.0)
 
     def test_get_device_status_success(self):
         """Test successful status retrieval for a configured device."""
-        status = self.daemon.get_device_status("living_room_thermometer")
+        status = self.daemon.get_device_status(self.primary_device_key)
         self.assertEqual(status, {"temperature": 22.5, "humidity": 65.0})
 
     def test_get_temperature_device_not_found(self):
@@ -328,7 +359,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
             "MAC001", True, "Device communication error"
         )
 
-        temperature = self.daemon.get_temperature("living_room_thermometer")
+        temperature = self.daemon.get_temperature(self.primary_device_key)
         self.assertIsNone(temperature)
 
     def test_get_temperature_invalid_range(self):
@@ -336,7 +367,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         # Set invalid temperature
         self.mock_service.set_device_data("MAC001", -60.0, 50.0)
 
-        temperature = self.daemon.get_temperature("living_room_thermometer")
+        temperature = self.daemon.get_temperature(self.primary_device_key)
         self.assertIsNone(temperature)
 
     def test_get_humidity_invalid_range(self):
@@ -344,7 +375,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         # Set invalid humidity
         self.mock_service.set_device_data("MAC001", 20.0, 150.0)
 
-        humidity = self.daemon.get_humidity("living_room_thermometer")
+        humidity = self.daemon.get_humidity(self.primary_device_key)
         self.assertIsNone(humidity)
 
     def test_get_temperature_auth_error_recovery(self):
@@ -353,7 +384,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         self.mock_service.set_device_failure("MAC001", True, "Authentication error")
 
         # Should return None on auth error
-        temperature = self.daemon.get_temperature("living_room_thermometer")
+        temperature = self.daemon.get_temperature(self.primary_device_key)
         self.assertIsNone(temperature)
 
     def test_get_temperature_rate_limit_handling(self):
@@ -362,17 +393,17 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         self.mock_service.set_device_failure("MAC001", True, "Rate limit exceeded")
 
         # Should return None when rate limited
-        temperature = self.daemon.get_temperature("living_room_thermometer")
+        temperature = self.daemon.get_temperature(self.primary_device_key)
         self.assertIsNone(temperature)
 
         # After clearing the failure, should work again
         self.mock_service.set_device_failure("MAC001", False)
-        temperature = self.daemon.get_temperature("living_room_thermometer")
+        temperature = self.daemon.get_temperature(self.primary_device_key)
         self.assertEqual(temperature, 22.5)
 
     def test_store_temperature_success(self):
         """Test successful temperature storage."""
-        success = self.daemon.store_temperature("living_room_thermometer", 22.5, 65.0)
+        success = self.daemon.store_temperature(self.primary_device_key, 22.5, 65.0)
 
         self.assertTrue(success)
 
@@ -388,7 +419,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         # This would raise an exception in real code, but we'll test the behavior
         try:
             success = self.daemon.store_temperature(
-                "living_room_thermometer", "invalid_string", 65.0  # type: ignore
+                self.primary_device_key, "invalid_string", 65.0  # type: ignore
             )
             self.assertFalse(success)
         except (TypeError, ValueError):
@@ -448,7 +479,7 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
 
         changed_cycle = {
             **flat_cycle,
-            "office_thermometer": {
+            self.device_keys_by_location["Office"]: {
                 "temperature": 23.4,
                 "humidity": 44.0,
             },
@@ -476,7 +507,7 @@ class TemperatureDaemonMainLoopTests(TemperatureDaemonTestCase):
                     daemon = TemperatureDaemon()
                     mock_factory.assert_not_called()
                     mock_factory.return_value = MockSwitchBotService()
-                    daemon.get_device_status("living_room_thermometer")
+                    daemon.get_device_status(self.primary_device_key)
                     mock_factory.assert_called_once()
 
     def test_preprod_service_returns_random_values(self):
@@ -515,6 +546,7 @@ class TemperatureDaemonMainLoopTests(TemperatureDaemonTestCase):
 
     def test_daemon_ignores_host_collected_ble_devices(self):
         """Ruuvi and Govee devices should be skipped by the Docker daemon."""
+        Device.objects.filter(device_type="switchbot").delete()
         Device.objects.create(
             name="Garage Ruuvi",
             location="Garage",
