@@ -317,12 +317,20 @@ class TemperatureViewTests(TestCase):
 
         # Clear any existing data to ensure test isolation
         Temperature.objects.all().delete()
+        Device.objects.all().delete()
 
         # Create test temperature data
-        locations = ["Living Room", "Bedroom", "Office", "Outdoor"]
+        locations = ["Atrium", "Server Room", "Workshop", "Patio"]
         base_time = timezone.now()
 
         for i, location in enumerate(locations):
+            Device.objects.create(
+                name=f"{location} Sensor",
+                location=location,
+                device_type="switchbot",
+                mac_address=f"AA:BB:CC:DD:EE:{i:02X}",
+                is_active=True,
+            )
             for j in range(3):  # Create 3 readings per location
                 temp = Temperature.objects.create(
                     timestamp=base_time - timedelta(hours=j),
@@ -344,13 +352,11 @@ class TemperatureViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("temeperature_data", response.context)
 
-        # Should have data for all 4 locations
         temp_data = response.context["temeperature_data"]
         self.assertEqual(len(temp_data), 4)
 
-        # Check that all expected locations are present
         locations = [item["location"] for item in temp_data]
-        expected_locations = ["Living Room", "Bedroom", "Office", "Outdoor"]
+        expected_locations = ["Atrium", "Server Room", "Workshop", "Patio"]
         for location in expected_locations:
             self.assertIn(location, locations)
 
@@ -361,7 +367,7 @@ class TemperatureViewTests(TestCase):
         self.assertEqual(response["Content-Type"], "application/json")
 
         data = json.loads(response.content)
-        self.assertEqual(len(data), 4)  # Should have 4 locations
+        self.assertEqual(len(data), 4)
 
         # Check structure of returned data
         for item in data:
@@ -388,8 +394,7 @@ class TemperatureViewTests(TestCase):
         data = json.loads(response.content)
         self.assertIsInstance(data, dict)
 
-        # Should have data for each location
-        expected_locations = ["Living Room", "Bedroom", "Office", "Outdoor"]
+        expected_locations = ["Atrium", "Server Room", "Workshop", "Patio"]
         for location in expected_locations:
             self.assertIn(location, data)
             self.assertIsInstance(data[location], list)

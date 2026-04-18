@@ -22,8 +22,6 @@ os.environ.setdefault("OUTDOOR_MAC", "TEST_MAC_004")
 
 from services.switchbot_service import (
     get_switchbot_service,
-    get_device_configs,
-    get_location_mac_mapping,
     SwitchBotService,
     PreProdSwitchBotService
 )
@@ -47,29 +45,6 @@ def test_service_factory():
     assert isinstance(service, PreProdSwitchBotService)
 
     print("✅ Service factory tests passed!")
-
-
-def test_device_configs():
-    """Test device configuration functions."""
-    print("\nTesting device configuration...")
-
-    # Test device configs
-    configs = get_device_configs()
-    print(f"Device configs: {configs}")
-    assert "living_room_thermometer" in configs
-    assert "bedroom_thermometer" in configs
-    assert "office_thermometer" in configs
-    assert "outdoor_thermometer" in configs
-
-    # Test location mapping
-    mapping = get_location_mac_mapping()
-    print(f"Location mapping: {mapping}")
-    assert "Living Room" in mapping
-    assert "Bedroom" in mapping
-    assert "Office" in mapping
-    assert "Outdoor" in mapping
-
-    print("✅ Device configuration tests passed!")
 
 
 def test_preprod_service():
@@ -109,14 +84,12 @@ def main():
 
     try:
         test_service_factory()
-        test_device_configs()
         test_preprod_service()
 
         print("\n" + "=" * 60)
         print("🎉 All tests passed! The shared SwitchBot service is working correctly.")
         print("\n📋 Summary:")
         print("✅ Service factory creates correct service types based on ENVIRONMENT")
-        print("✅ Device configuration functions work correctly")
         print("✅ Pre-production service generates realistic test data")
         print("\n🚀 Ready for deployment!")
 

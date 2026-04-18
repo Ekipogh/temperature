@@ -28,7 +28,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "temperature.settings")
 django.setup()
 
 # Import shared services
-from services.switchbot_service import get_device_configs, get_switchbot_service
+from services.switchbot_service import get_switchbot_service
 
 # Setup logging
 logging.basicConfig(
@@ -270,26 +270,6 @@ class TemperatureDaemon:
             logger.error(f"Error during connectivity checks: {e}")
             return results
 
-    def _build_fallback_device_configs(self) -> Dict[str, Dict[str, str]]:
-        """Build backward-compatible SwitchBot device configs from environment variables."""
-        location_map = {
-            "living_room_thermometer": "Living Room",
-            "bedroom_thermometer": "Bedroom",
-            "office_thermometer": "Office",
-            "outdoor_thermometer": "Outdoor",
-        }
-
-        return {
-            device_key: {
-                "identifier": mac_address,
-                "location": location_map.get(device_key, "Unknown"),
-                "device_type": "switchbot",
-                "name": device_key,
-            }
-            for device_key, mac_address in get_device_configs().items()
-            if mac_address
-        }
-
     def _load_database_devices(self) -> Dict[str, Dict[str, str]]:
         """Load active SwitchBot devices from the Device model."""
         from homepage.models import Device
@@ -335,17 +315,8 @@ class TemperatureDaemon:
         return devices
 
     def _init_devices(self):
-        """Initialize device configuration from the database or legacy env vars."""
-        database_devices = self._load_database_devices()
-        if database_devices:
-            self.devices = database_devices
-        else:
-            from homepage.models import Device
-
-            if Device.objects.filter(is_active=True).exists():
-                self.devices = {}
-            else:
-                self.devices = self._build_fallback_device_configs()
+        """Initialize device configuration from the database."""
+        self.devices = self._load_database_devices()
 
         if not self._has_devices_of_type("switchbot") and self._flatline_active:
             self._recent_cycle_signatures.clear()

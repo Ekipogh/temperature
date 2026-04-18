@@ -5,27 +5,39 @@ from django.db import models
 from django.http import Http404
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.text import slugify
 
-from homepage.models import Temperature
+from homepage.models import Device, Temperature
+
+
+def resolve_location(device_name):
+    """Resolve a device detail slug to a stored location without hardcoded maps."""
+    requested_slug = slugify(device_name)
+    if not requested_slug:
+        return None
+
+    device_locations = Device.objects.order_by("location").values_list(
+        "location", flat=True
+    )
+    for location in device_locations.distinct():
+        if slugify(location) == requested_slug:
+            return location
+
+    temperature_locations = Temperature.objects.order_by("location").values_list(
+        "location", flat=True
+    )
+    for location in temperature_locations.distinct():
+        if slugify(location) == requested_slug:
+            return location
+
+    return None
 
 
 def device_detail(request, device_name):
     """Display detailed statistics for a specific device/location."""
-    # Normalize device name to match database location format
-    location_map = {
-        "living-room": "Living Room",
-        "bedroom": "Bedroom",
-        "office": "Office",
-        "outdoor": "Outdoor",
-    }
+    location = resolve_location(device_name)
 
-    location = location_map.get(
-        device_name.lower(), device_name.replace("-", " ").title()
-    )
-
-    # Check if the location exists in the database
-    if not Temperature.objects.filter(location=location).exists():
-        # Return a 404 if no data exists for this location
+    if not location or not Temperature.objects.filter(location=location).exists():
         raise Http404(f"No temperature data found for location: {location}")
 
     # Get current time for calculations

@@ -10,7 +10,6 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'temperature.settings')
 django.setup()
 
 from django.test import TestCase, Client
-from django.urls import reverse
 from homepage.models import Temperature
 from django.utils import timezone
 from datetime import timedelta
@@ -25,7 +24,7 @@ class DeviceDetailTests(TestCase):
         base_time = timezone.now()
         for i in range(10):
             Temperature.objects.create(
-                location='Living Room',
+                location='Garden Shed',
                 temperature=20.0 + i,
                 humidity=50.0 + i,
                 timestamp=base_time - timedelta(hours=i)
@@ -33,15 +32,15 @@ class DeviceDetailTests(TestCase):
 
     def test_device_detail_view_loads(self):
         """Test that device detail view loads successfully."""
-        response = self.client.get('/device/living-room/')
+        response = self.client.get('/device/garden-shed/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Living Room Device Dashboard')
+        self.assertContains(response, 'Garden Shed Device Dashboard')
         self.assertContains(response, 'Temperature')
         self.assertContains(response, 'Humidity')
 
     def test_device_detail_with_statistics(self):
         """Test that device detail shows statistics."""
-        response = self.client.get('/device/living-room/')
+        response = self.client.get('/device/garden-shed/')
         self.assertEqual(response.status_code, 200)
 
         # Check that context contains expected data
@@ -56,12 +55,12 @@ class DeviceDetailTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_device_detail_url_patterns(self):
-        """Test various device URL patterns work."""
+        """Test slug resolution uses stored database locations."""
         test_cases = [
-            ('living-room', 'Living Room'),
-            ('bedroom', 'Bedroom'),
-            ('office', 'Office'),
-            ('outdoor', 'Outdoor')
+            ('wine-cellar', 'Wine Cellar'),
+            ('garage-bench', 'Garage Bench'),
+            ('attic-north', 'Attic North'),
+            ('back-porch', 'Back Porch')
         ]
 
         for device_name, location in test_cases:
