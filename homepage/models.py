@@ -13,8 +13,10 @@ class Temperature(models.Model):
     )
     temperature = models.FloatField(
         validators=[
-            MinValueValidator(-50.0, message="Temperature cannot be below -50°C"),
-            MaxValueValidator(70.0, message="Temperature cannot be above 70°C"),
+            MinValueValidator(-50.0,
+                              message="Temperature cannot be below -50°C"),
+            MaxValueValidator(
+                70.0, message="Temperature cannot be above 70°C"),
         ],
         help_text="Temperature in Celsius",
     )
@@ -46,7 +48,8 @@ class Temperature(models.Model):
 
         # Additional validation
         if self.location and len(self.location.strip()) == 0:
-            raise ValidationError("Location cannot be empty or just whitespace")
+            raise ValidationError(
+                "Location cannot be empty or just whitespace")
 
         # Normalize location name
         if self.location:
@@ -71,6 +74,28 @@ class Temperature(models.Model):
         return (self.temperature * 9 / 5) + 32
 
 
+class Location(models.Model):
+    """Model to store unique locations for devices and temperature readings."""
+
+    name = models.CharField(
+        max_length=100,
+        unique=True,
+        help_text="Unique name for the location (e.g., 'Living Room')",
+    )
+    icon = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        help_text="Optional icon name for the location (e.g., 'living_room_icon')",
+    )
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Device(models.Model):
     """Simple device configuration model."""
 
@@ -87,8 +112,11 @@ class Device(models.Model):
         max_length=100,
         help_text="Friendly name for the device (e.g., 'Living Room Sensor')",
     )
-    location = models.CharField(
-        max_length=100, help_text="Room/location name (e.g., 'Living Room')"
+    location = models.ForeignKey(
+        Location,
+        on_delete=models.CASCADE,
+        related_name="devices",
+        help_text="Location where the device is placed",
     )
     device_type = models.CharField(
         max_length=20, choices=DEVICE_TYPES, default="switchbot"
