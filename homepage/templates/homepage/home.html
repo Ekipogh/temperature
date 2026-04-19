@@ -77,37 +77,40 @@
             color: var(--bs-tertiary-color);
         }
         .chart-container {
-            height: 100%;
             border-radius: 8px;
             border: 1px solid var(--bs-border-color);
             background: var(--bs-body-bg);
             display: flex;
             flex-direction: column;
+            flex: 1;
+            min-height: 0;
         }
         .chart-header {
-            padding: 12px 16px;
+            padding: 8px 12px;
             border-bottom: 1px solid var(--bs-border-color-translucent);
             display: flex;
-            justify-content: between;
+            justify-content: space-between;
             align-items: center;
             flex-shrink: 0;
         }
         .chart-content {
-            padding: 16px;
+            padding: 12px;
             flex: 1;
             min-height: 0;
             display: flex;
             flex-direction: column;
         }
         .chart-canvas {
-            height: 300px !important;
-            flex: 1;
+            width: 100% !important;
+            height: 100% !important;
+            max-height: 280px;
         }
         .charts-wrapper {
             height: 100%;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 8px;
+            min-height: 0;
         }
         .temp-cold { color: #007bff; }
         .temp-cool { color: #17a2b8; }
@@ -402,7 +405,7 @@
             <div class="col-8">
                 <div class="charts-wrapper" v-if="!loading && !error">
                     <!-- Temperature Chart -->
-                    <div class="chart-container">
+                    <div class="chart-container" style="flex: 1; max-height: calc(50% - 4px);">
                         <div class="chart-header">
                             <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Temperature History</h6>
                             <div class="btn-group btn-group-sm" role="group">
@@ -435,7 +438,7 @@
                     </div>
 
                     <!-- Humidity Chart -->
-                    <div class="chart-container" v-if="hasHumidityData">
+                    <div class="chart-container" v-if="hasHumidityData" style="flex: 1; max-height: calc(50% - 4px);">
                         <div class="chart-header">
                             <h6 class="mb-0"><i class="fas fa-tint me-2"></i>Humidity History</h6>
                         </div>
