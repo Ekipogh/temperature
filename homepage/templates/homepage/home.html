@@ -11,43 +11,110 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌡️</text></svg>" />
     <style>
-        .temperature-card {
-            border-radius: 15px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            transition: transform 0.2s;
+        body {
+            height: 100vh;
+            overflow: hidden;
         }
-        .temperature-card:hover {
-            transform: translateY(-2px);
+        .container-fluid {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 8px 16px;
         }
-        .temperature-value {
-            font-size: 2.5rem;
+        .header-row {
+            flex-shrink: 0;
+            margin-bottom: 8px;
+        }
+        .content-row {
+            flex: 1;
+            min-height: 0;
+        }
+        .temperature-list {
+            height: 100%;
+            overflow-y: auto;
+            border-radius: 8px;
+            background: var(--bs-body-bg);
+            border: 1px solid var(--bs-border-color);
+        }
+        .temperature-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--bs-border-color-translucent);
+            cursor: pointer;
+            transition: background-color 0.15s;
+        }
+        .temperature-item:last-child {
+            border-bottom: none;
+        }
+        .temperature-item:hover {
+            background-color: var(--bs-tertiary-bg);
+        }
+        .temp-location {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--bs-body-color);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .temp-values {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+        .temp-value {
+            font-size: 1.5rem;
             font-weight: bold;
+            color: var(--bs-emphasis-color);
         }
         .humidity-value {
-            font-size: 1.5rem;
-            color: #6c757d;
-        }
-        .location-name {
-            font-size: 1.2rem;
-            font-weight: 600;
-            color: #495057;
-        }
-        .last-updated {
             font-size: 0.9rem;
-            color: #6c757d;
+            color: var(--bs-secondary-color);
+        }
+        .temp-updated {
+            font-size: 0.75rem;
+            color: var(--bs-tertiary-color);
         }
         .chart-container {
-            border-radius: 15px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            padding: 20px;
-            margin-top: 15px;
+            height: 100%;
+            border-radius: 8px;
+            border: 1px solid var(--bs-border-color);
+            background: var(--bs-body-bg);
+            display: flex;
+            flex-direction: column;
+        }
+        .chart-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--bs-border-color-translucent);
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .chart-content {
+            padding: 16px;
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
         }
         .chart-canvas {
-            height: 350px !important;
+            height: 300px !important;
+            flex: 1;
         }
-        .stats-row {
-            margin-bottom: 15px;
+        .charts-wrapper {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
         }
+        .temp-cold { color: #007bff; }
+        .temp-cool { color: #17a2b8; }
+        .temp-normal { color: #28a745; }
+        .temp-warm { color: #ffc107; }
+        .temp-hot { color: #fd7e14; }
+        .temp-very-hot { color: #dc3545; }
         .loading {
             display: flex;
             justify-content: center;
@@ -89,14 +156,14 @@
         .status-widget {
             display: flex;
             align-items: center;
-            gap: 0.55rem;
-            padding: 0.35rem 0.6rem;
-            border-radius: 10px;
+            gap: 0.3rem;
+            padding: 0.25rem 0.4rem;
+            border-radius: 8px;
             border: 1px solid var(--bs-border-color);
             background: var(--bs-tertiary-bg);
             color: var(--bs-body-color);
             line-height: 1.15;
-            min-height: 44px;
+            min-height: 36px;
             min-width: 0;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
@@ -107,26 +174,19 @@
         .status-widget-main {
             display: flex;
             align-items: center;
-            gap: 0.45rem;
-            flex-wrap: wrap;
+            gap: 0.3rem;
             min-width: 0;
             flex: 1 1 auto;
         }
         .status-widget-icon {
-            width: 18px;
-            height: 18px;
+            width: 16px;
+            height: 16px;
             object-fit: contain;
             flex-shrink: 0;
             display: block;
         }
         .status-chip {
-            border-radius: 999px;
-            padding: 0.12rem 0.55rem;
-            font-size: 0.74rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-            white-space: nowrap;
+            display: none; /* Hide status chips to keep it simple */
         }
         .status-chip-success {
             background: rgba(25, 135, 84, 0.18);
@@ -171,18 +231,15 @@
         }
         .refresh-widget-btn {
             display: inline-flex;
-            flex-direction: column;
             justify-content: center;
             align-items: center;
-            gap: 0.15rem;
-            min-height: 44px;
-            min-width: 142px;
-            padding: 0.35rem 0.85rem;
-            border-radius: 10px;
+            min-height: 36px;
+            min-width: 36px;
+            padding: 0.25rem;
+            border-radius: 8px;
             border: 1px solid rgba(13, 110, 253, 0.45);
             background: linear-gradient(180deg, rgba(13, 110, 253, 0.2), rgba(13, 110, 253, 0.11));
             color: #0d6efd;
-            line-height: 1.1;
             transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
             flex: 0 0 auto;
         }
@@ -197,18 +254,12 @@
             transform: none;
         }
         .refresh-widget-main {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            font-size: 0.84rem;
-            font-weight: 600;
-            letter-spacing: 0.01em;
-            white-space: nowrap;
+            /* Hide text content */
+            display: none;
         }
         .refresh-widget-sub {
-            font-size: 0.72rem;
-            color: var(--bs-secondary-color);
-            white-space: nowrap;
+            /* Hide countdown */
+            display: none;
         }
         [data-bs-theme='dark'] .refresh-widget-btn {
             border-color: rgba(141, 184, 255, 0.55);
@@ -228,58 +279,44 @@
             color: #ff9ca8;
         }
         @media (max-width: 991.98px) {
-            .header-actions {
-                justify-content: flex-start;
+            .content-row .col-4, .content-row .col-8 {
+                flex: 0 0 100%;
+                max-width: 100%;
             }
-            .status-stack {
-                min-width: 100%;
-                flex-basis: 100%;
-                flex-wrap: wrap;
+            .content-row .col-4 {
+                margin-bottom: 12px;
             }
-            .status-controls {
-                width: 100%;
-                flex-wrap: wrap;
-                justify-content: flex-start;
+            .charts-wrapper {
+                flex-direction: row;
+                overflow-x: auto;
             }
-            .status-widget {
-                flex-wrap: wrap;
-            }
-            .status-widget-meta {
-                width: 100%;
-                margin-left: 0;
-                padding-left: 0.95rem;
-            }
-            .refresh-widget-btn {
-                min-width: 136px;
+            .chart-container {
+                min-width: 400px;
             }
         }
-        @media (max-width: 1250px) {
-            .status-controls {
-                flex-wrap: wrap;
-                justify-content: flex-start;
-            }
+        @media (max-width: 768px) {
             .status-stack {
-                flex-basis: 100%;
+                flex-wrap: wrap;
+                gap: 0.25rem;
+            }
+            .header-actions {
+                justify-content: flex-start;
                 flex-wrap: wrap;
             }
         }
     </style>
 </head>
 <body>
-    <div class="container-fluid py-4" id="app">
+    <div class="container-fluid" id="app">
         <!-- Header -->
-        <div class="row mb-4">
+        <div class="row header-row">
             <div class="col-12">
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <h1 class="mb-0"><i class="fas fa-thermometer-half me-2"></i>Temperature Dashboard</h1>
-                        <p class="text-muted">Real-time monitoring of temperature and humidity</p>
+                        <h4 class="mb-1"><i class="fas fa-thermometer-half me-2"></i>Temperature Dashboard</h4>
+                        <p class="text-muted mb-0 small">Real-time monitoring of temperature and humidity</p>
                     </div>
                     <div class="header-actions">
-                        {% comment %} <!-- Device Management Link -->
-                        <a href="{% url 'manage_devices' %}" class="btn btn-outline-secondary btn-sm" title="Manage Devices">
-                            <i class="fas fa-cog me-1"></i>Manage Devices
-                        </a> {% endcomment %}
                         <!-- Theme Switcher -->
                         <a href="#" id="theme-toggle" class="btn btn-outline-secondary btn-sm" title="Toggle Theme" @click.prevent="switchTheme">
                             <i class="fas fa-adjust"></i>
@@ -294,69 +331,22 @@
                                     title="View Switchbot Daemon Details"
                                 >
                                     <span class="status-dot" :class="`status-dot-${getDaemonStatusTone()}`"></span>
-                                    <div class="status-widget-main">
-                                        <img src="{% static 'homepage/icons/switchbot.png' %}" alt="SwitchBot" class="status-widget-icon">
-                                        <span class="status-chip" :class="`status-chip-${getDaemonStatusTone()}`">
-                                            [[ daemonStatus.status || 'unknown' ]]
-                                        </span>
-                                    </div>
-                                    <div class="status-widget-meta">
-                                        <template v-if="getFlatlineStatusLabel(daemonStatus) === 'detected'">
-                                            <span>Flatline [[ getFlatlineStatusLabel(daemonStatus) ]]</span>
-                                        </template>
-                                        <template v-if="getPingStatusLabel(daemonStatus) === 'down'">
-                                            <template v-if="getFlatlineStatusLabel(daemonStatus) === 'detected'">
-                                                <span class="status-separator">|</span>
-                                            </template>
-                                            <span>Ping [[ getPingStatusLabel(daemonStatus) ]]</span>
-                                        </template>
-                                        <template v-if="daemonStatus.last_update">
-                                            <template v-if="getFlatlineStatusLabel(daemonStatus) === 'detected' || getPingStatusLabel(daemonStatus) === 'down'">
-                                                <span class="status-separator">|</span>
-                                            </template>
-                                            <span>[[ formatTime(daemonStatus.last_update) ]]</span>
-                                        </template>
-                                    </div>
+                                    <img src="{% static 'homepage/icons/switchbot.png' %}" alt="SwitchBot" class="status-widget-icon">
                                 </a>
 
                                 <div class="status-widget" title="Govee Status">
                                     <span class="status-dot" :class="`status-dot-${getGoveeStatusTone()}`"></span>
-                                    <div class="status-widget-main">
-                                        <img src="{% static 'homepage/icons/govee.png' %}" alt="Govee" class="status-widget-icon">
-                                        <span class="status-chip" :class="`status-chip-${getGoveeStatusTone()}`">
-                                            [[ goveeStatus.status || 'unknown' ]]
-                                        </span>
-                                    </div>
-                                    <div class="status-widget-meta">
-                                        <span v-if="goveeStatus.last_update">[[ formatTime(goveeStatus.last_update) ]]</span>
-                                        <span v-else>Never updated</span>
-                                    </div>
+                                    <img src="{% static 'homepage/icons/govee.png' %}" alt="Govee" class="status-widget-icon">
                                 </div>
 
                                 <div class="status-widget" title="Ruuvi Status">
                                     <span class="status-dot" :class="`status-dot-${getRuuviStatusTone()}`"></span>
-                                    <div class="status-widget-main">
-                                        <img src="{% static 'homepage/icons/ruuvi.png' %}" alt="Ruuvi" class="status-widget-icon">
-                                        <span class="status-chip" :class="`status-chip-${getRuuviStatusTone()}`">
-                                            [[ ruuviStatus.status || 'unknown' ]]
-                                        </span>
-                                    </div>
-                                    <div class="status-widget-meta">
-                                        <span v-if="ruuviStatus.device_count !== undefined">[[ ruuviStatus.device_count ]] devices</span>
-                                        <span v-if="ruuviStatus.device_count !== undefined && ruuviStatus.last_update" class="status-separator">|</span>
-                                        <span v-if="ruuviStatus.last_update">[[ formatTime(ruuviStatus.last_update) ]]</span>
-                                        <span v-else-if="ruuviStatus.device_count === undefined">Never updated</span>
-                                    </div>
+                                    <img src="{% static 'homepage/icons/ruuvi.png' %}" alt="Ruuvi" class="status-widget-icon">
                                 </div>
                             </div>
 
-                            <button type="button" v-on:click="refreshData" v-bind:disabled="loading" class="refresh-widget-btn">
-                                <span class="refresh-widget-main">
-                                    <i class="fas fa-sync-alt" v-bind:class="{'fa-spin': loading}"></i>
-                                    <span v-if="loading">Refreshing...</span>
-                                    <span v-else>Manual Refresh</span>
-                                </span>
-                                <span class="refresh-widget-sub">Auto [[ formatCounter(reload_counter) ]]</span>
+                            <button type="button" v-on:click="refreshData" v-bind:disabled="loading" class="refresh-widget-btn" title="Refresh Data">
+                                <i class="fas fa-sync-alt" v-bind:class="{'fa-spin': loading}"></i>
                             </button>
                         </div>
                     </div>
@@ -364,92 +354,95 @@
             </div>
         </div>
 
-        <!-- Current Temperature Cards -->
-        <div class="row stats-row justify-content-center" v-if="!loading && !error">
-            <div class="col mb-2" v-for="location in currentTemperatures" :key="location.pk">
-                <div class="card temperature-card h-100" :class="getCardClass(location.location)">
-                    <div class="card-body text-center">
-                        <div class="location-name mb-2">
-                            <i :class="getLocationIcon(location.location)" class="me-2"></i>
+        <!-- Main Content -->
+        <div class="row content-row">
+            <!-- Temperature List (Left Side) -->
+            <div class="col-4">
+                <div class="temperature-list" v-if="!loading && !error">
+                    <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk" @click="goToDeviceDetail(location.location)">
+                        <div class="temp-location">
+                            <i :class="getLocationIcon(location.location)"></i>
                             [[ location.location ]]
                         </div>
-                        <div class="temperature-value mb-2" :class="getTemperatureColor(location.temperature)">
-                            [[ location.temperature ]]°C
+                        <div class="temp-values">
+                            <div class="temp-value" :class="getTemperatureColor(location.temperature)">
+                                [[ location.temperature ]]°C
+                            </div>
+                            <div class="humidity-value" v-if="location.humidity">
+                                <i class="fas fa-tint me-1"></i>[[ location.humidity ]]%
+                            </div>
                         </div>
-                        <div class="humidity-value mb-2" v-if="location.humidity">
-                            <i class="fas fa-tint me-1"></i>[[ location.humidity ]]%
-                        </div>
-                        <div class="last-updated mb-3">
+                        <div class="temp-updated">
                             <i class="fas fa-clock me-1"></i>[[ formatTimestamp(location.timestamp) ]]
                         </div>
-                        <div class="mt-auto">
-                            <a :href="getDeviceDetailUrl(location.location)" class="btn btn-outline-primary btn-sm">
-                                <i class="fas fa-chart-line me-1"></i>View Details
-                            </a>
+                    </div>
+                </div>
+                
+                <!-- Loading State -->
+                <div v-if="loading" class="temperature-list d-flex justify-content-center align-items-center">
+                    <div class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
                         </div>
+                        <p class="mt-2 small">Loading...</p>
+                    </div>
+                </div>
+
+                <!-- Error State -->
+                <div v-if="error" class="temperature-list d-flex justify-content-center align-items-center">
+                    <div class="text-center">
+                        <i class="fas fa-exclamation-triangle fa-2x mb-2 text-danger"></i>
+                        <p class="text-danger">[[ error ]]</p>
+                        <button @click="refreshData" class="btn btn-outline-primary btn-sm">Try Again</button>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Loading State -->
-        <div v-if="loading" class="loading">
-            <div class="text-center">
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Loading...</span>
-                </div>
-                <p class="mt-2">Loading temperature data...</p>
-            </div>
-        </div>
-
-        <!-- Error State -->
-        <div v-if="error" class="error-message">
-            <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
-            <p>[[ error ]]</p>
-            <button @click="refreshData" class="btn btn-outline-primary">Try Again</button>
-        </div>
-
-        <!-- Historical Charts -->
-        <div class="row">
-            <div class="col-12">
-                <div class="chart-container" v-show="!loading && !error">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h3><i class="fas fa-chart-line me-2"></i>Temperature History</h3>
-                        <div class="btn-group" role="group">
-                            <button
-                                type="button"
-                                class="btn btn-outline-primary btn-sm"
-                                :class="{'active': selectedTimeRange === 6}"
-                                @click="changeTimeRange(6)">
-                                6H
-                            </button>
-                            <button
-                                type="button"
-                                class="btn btn-outline-primary btn-sm"
-                                :class="{'active': selectedTimeRange === 24}"
-                                @click="changeTimeRange(24)">
-                                24H
-                            </button>
-                            <button
-                                type="button"
-                                class="btn btn-outline-primary btn-sm"
-                                :class="{'active': selectedTimeRange === 168}"
-                                @click="changeTimeRange(168)">
-                                7D
-                            </button>
+            <!-- Charts (Right Side) -->
+            <div class="col-8">
+                <div class="charts-wrapper" v-if="!loading && !error">
+                    <!-- Temperature Chart -->
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Temperature History</h6>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-primary btn-sm"
+                                    :class="{'active': selectedTimeRange === 6}"
+                                    @click="changeTimeRange(6)">
+                                    6H
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-primary btn-sm"
+                                    :class="{'active': selectedTimeRange === 24}"
+                                    @click="changeTimeRange(24)">
+                                    24H
+                                </button>
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-primary btn-sm"
+                                    :class="{'active': selectedTimeRange === 168}"
+                                    @click="changeTimeRange(168)">
+                                    7D
+                                </button>
+                            </div>
+                        </div>
+                        <div class="chart-content">
+                            <canvas id="temperatureChart" class="chart-canvas"></canvas>
                         </div>
                     </div>
-                    <canvas id="temperatureChart" class="chart-canvas"></canvas>
-                </div>
-            </div>
-        </div>
 
-        <!-- Humidity Chart -->
-        <div class="row mt-3">
-            <div class="col-12">
-                <div class="chart-container" v-show="!loading && !error && hasHumidityData">
-                    <h3><i class="fas fa-tint me-2"></i>Humidity History</h3>
-                    <canvas id="humidityChart" class="chart-canvas"></canvas>
+                    <!-- Humidity Chart -->
+                    <div class="chart-container" v-if="hasHumidityData">
+                        <div class="chart-header">
+                            <h6 class="mb-0"><i class="fas fa-tint me-2"></i>Humidity History</h6>
+                        </div>
+                        <div class="chart-content">
+                            <canvas id="humidityChart" class="chart-canvas"></canvas>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -508,6 +501,11 @@
                 const getDeviceDetailUrl = (location) => {
                     const deviceName = location.toLowerCase().replace(/\s+/g, '-');
                     return `/device/${deviceName}/`;
+                };
+
+                const goToDeviceDetail = (location) => {
+                    const url = getDeviceDetailUrl(location);
+                    window.location.href = url;
                 };
 
                 const getHubPingValue = (status) => {
@@ -1087,6 +1085,7 @@
                     getLocationIcon,
                     getCardClass,
                     getDeviceDetailUrl,
+                    goToDeviceDetail,
                     getDaemonStatusTone,
                     getGoveeStatusTone,
                     getRuuviStatusTone,
