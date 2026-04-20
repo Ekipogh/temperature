@@ -4,6 +4,46 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 
+def migrate_device_locations_to_fk(apps, schema_editor):
+    """
+    Convert existing Device location strings into Location rows and populate
+    the temporary foreign key before the old CharField is removed.
+    """
+    Device = apps.get_model("homepage", "Device")
+    Location = apps.get_model("homepage", "Location")
+
+    location_map = {}
+
+    for device in Device.objects.all():
+        old_location_name = device.location
+        if not old_location_name or not old_location_name.strip():
+            continue
+
+        normalized_name = old_location_name.strip().title()
+        location = location_map.get(normalized_name)
+        if location is None:
+            location, _ = Location.objects.get_or_create(
+                name=normalized_name,
+                defaults={"icon": None},
+            )
+            location_map[normalized_name] = location
+
+        device.location_fk = location
+        device.save(update_fields=["location_fk"])
+
+
+def reverse_device_locations_to_fk(apps, schema_editor):
+    """
+    Restore the string location field from the temporary foreign key.
+    """
+    Device = apps.get_model("homepage", "Device")
+
+    for device in Device.objects.select_related("location_fk"):
+        if device.location_fk_id:
+            device.location = device.location_fk.name
+            device.save(update_fields=["location"])
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -44,6 +84,31 @@ class Migration(migrations.Migration):
             options={
                 "ordering": ["name"],
             },
+        ),
+        migrations.AddField(
+            model_name="device",
+            name="location_fk",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="Location where the device is placed",
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="devices",
+                to="homepage.location",
+            ),
+        ),
+        migrations.RunPython(
+            migrate_device_locations_to_fk,
+            reverse_device_locations_to_fk,
+        ),
+        migrations.RemoveField(
+            model_name="device",
+            name="location",
+        ),
+        migrations.RenameField(
+            model_name="device",
+            old_name="location_fk",
+            new_name="location",
         ),
         migrations.AlterField(
             model_name="device",
