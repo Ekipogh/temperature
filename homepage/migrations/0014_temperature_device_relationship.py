@@ -11,17 +11,17 @@ def migrate_temperature_to_device(apps, schema_editor):
     """
     Temperature = apps.get_model("homepage", "Temperature")
     Device = apps.get_model("homepage", "Device")
-    
+
     # Process each temperature record
     for temp in Temperature.objects.all():
         old_location = temp.location
-        
+
         # Find a device at this location (prefer active devices)
         device = Device.objects.filter(location=old_location, is_active=True).first()
         if not device:
             # If no active device, use any device at this location
             device = Device.objects.filter(location=old_location).first()
-        
+
         if device:
             temp.device_temp = device
             temp.save()
@@ -35,7 +35,7 @@ def reverse_temperature_to_device(apps, schema_editor):
     Reverse migration - populate location field from device.location
     """
     Temperature = apps.get_model("homepage", "Temperature")
-    
+
     for temp in Temperature.objects.all():
         if hasattr(temp, 'device_temp') and temp.device_temp:
             temp.location = temp.device_temp.location
@@ -49,7 +49,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        # Step 1: Add temporary Device FK field 
+        # Step 1: Add temporary Device FK field
         migrations.AddField(
             model_name="temperature",
             name="device_temp",
@@ -62,13 +62,13 @@ class Migration(migrations.Migration):
                 to="homepage.device",
             ),
         ),
-        
+
         # Step 2: Populate the temporary Device field
         migrations.RunPython(
             migrate_temperature_to_device,
             reverse_temperature_to_device,
         ),
-        
+
         # Step 3: Remove old Location-based indexes
         migrations.RemoveIndex(
             model_name="temperature",
@@ -78,20 +78,20 @@ class Migration(migrations.Migration):
             model_name="temperature",
             name="homepage_te_timesta_20906c_idx",
         ),
-        
+
         # Step 4: Remove old Location FK field
         migrations.RemoveField(
             model_name="temperature",
             name="location",
         ),
-        
+
         # Step 5: Rename temporary field to be the new device field
         migrations.RenameField(
             model_name="temperature",
             old_name="device_temp",
             new_name="device",
         ),
-        
+
         # Step 6: Update field definition to remove temporary attributes
         migrations.AlterField(
             model_name="temperature",
@@ -103,14 +103,14 @@ class Migration(migrations.Migration):
                 to="homepage.device",
             ),
         ),
-        
+
         # Step 7: Add new Device-based indexes
         migrations.AddIndex(
             model_name="temperature",
-            index=models.Index(fields=["device", "timestamp"], name="homepage_te_device__e8c847_idx"),
+            index=models.Index(fields=["device", "timestamp"], name="homepage_te_device__e470e8_idx"),
         ),
         migrations.AddIndex(
             model_name="temperature",
-            index=models.Index(fields=["timestamp", "device"], name="homepage_te_timesta_f8d932_idx"),
+            index=models.Index(fields=["timestamp", "device"], name="homepage_te_timesta_496c2a_idx"),
         ),
     ]

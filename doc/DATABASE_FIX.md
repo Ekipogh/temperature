@@ -76,6 +76,13 @@ python manage.py makemigrations --check --dry-run --settings=temperature.test_se
 ✅ No changes detected
 ```
 
+Note: after the `Temperature.device` relationship migration was introduced,
+`homepage/migrations/0014_temperature_device_relationship.py` needed its
+explicit index names aligned with Django's current autodetected names. Without
+that adjustment, this command returned exit code `1` because Django wanted to
+generate an index rename migration even though the model fields were otherwise
+correct.
+
 ## Impact on CI/CD
 
 - ✅ All workflow commands will now work correctly
