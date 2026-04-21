@@ -1,2 +1,2 @@
-black services/ homepage/ scripts/ device/ daemon_dashboard/ --exclude=tests/*
-isort services/ homepage/ scripts/ device/ daemon_dashboard/ --skip=tests/*
+black services/ homepage/ scripts/ location/ daemon_dashboard/ --exclude=tests/*
+isort services/ homepage/ scripts/ location/ daemon_dashboard/ --skip=tests/*

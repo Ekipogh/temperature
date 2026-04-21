@@ -109,9 +109,13 @@ class RuuviCollector:
         if not device_config:
             return False
 
-        device = Device.objects.filter(mac_address=device_config.get("identifier")).first()
+        device = Device.objects.filter(
+            mac_address=device_config.get("identifier")
+        ).first()
         if not device:
-            logger.warning("Unknown device name: %s", device_config.get("name", "Unknown"))
+            logger.warning(
+                "Unknown device name: %s", device_config.get("name", "Unknown")
+            )
             return False
 
         try:

@@ -778,16 +778,18 @@ class TemperatureDaemon:
                 return False
 
             if humidity is not None and not isinstance(humidity, (int, float)):
-                logger.error(
-                    f"Invalid humidity type for {device_id}: {type(humidity)}"
-                )
+                logger.error(f"Invalid humidity type for {device_id}: {type(humidity)}")
                 return False
 
             device_config = self.devices.get(device_id, {})
-            device = Device.objects.filter(mac_address=device_config.get("identifier")).first()
+            device = Device.objects.filter(
+                mac_address=device_config.get("identifier")
+            ).first()
 
             if not device:
-                logger.warning("Unknown device name: %s", device_config.get("name", "Unknown"))
+                logger.warning(
+                    "Unknown device name: %s", device_config.get("name", "Unknown")
+                )
                 return False
 
             # Use atomic transaction for data integrity
@@ -811,7 +813,9 @@ class TemperatureDaemon:
             return True
 
         except Exception as e:
-            logger.error(f"Failed to store temperature for {device_config.get('name', 'Unknown')}: {e}")
+            logger.error(
+                f"Failed to store temperature for {device_config.get('name', 'Unknown')}: {e}"
+            )
             return False
 
     def run(self):
