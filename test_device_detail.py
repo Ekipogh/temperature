@@ -48,7 +48,7 @@ class DeviceDetailTests(TestCase):
 
     def test_device_detail_view_loads(self):
         """Test that device detail view loads successfully."""
-        response = self.client.get('/device/garden-shed/')
+        response = self.client.get('/location/garden-shed/')
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Garden Shed Location Dashboard')
         self.assertContains(response, 'Temperature')
@@ -56,7 +56,7 @@ class DeviceDetailTests(TestCase):
 
     def test_device_detail_with_statistics(self):
         """Test that device detail shows statistics."""
-        response = self.client.get('/device/garden-shed/')
+        response = self.client.get('/location/garden-shed/')
         self.assertEqual(response.status_code, 200)
 
         # Check that context contains expected data
@@ -67,7 +67,7 @@ class DeviceDetailTests(TestCase):
 
     def test_device_detail_nonexistent_location(self):
         """Test 404 for non-existent location."""
-        response = self.client.get('/device/nonexistent/')
+        response = self.client.get('/location/nonexistent/')
         self.assertEqual(response.status_code, 404)
 
     def test_device_detail_url_patterns(self):
@@ -89,7 +89,7 @@ class DeviceDetailTests(TestCase):
                 timestamp=timezone.now()
             )
 
-            response = self.client.get(f'/device/{device_name}/')
+            response = self.client.get(f'/location/{device_name}/')
             self.assertEqual(response.status_code, 200)
             self.assertContains(response, location)
 

@@ -788,6 +788,7 @@ class TemperatureDaemon:
 
             if not device:
                 logger.warning("Unknown device name: %s", device_config.get("name", "Unknown"))
+                return False
 
             # Use atomic transaction for data integrity
             with transaction.atomic():

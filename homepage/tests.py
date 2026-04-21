@@ -797,7 +797,7 @@ class TemperatureIntegrationTests(TestCase):
         historical_data = json.loads(historical_response.content)
 
         self.assertEqual(len(api_data), 1)
-        self.assertIn("Living Room", historical_data)
+        self.assertIn("Living Room Sensor", historical_data)
 
     def test_api_endpoints_with_empty_database(self):
         """Test API endpoints behave correctly with no data."""
