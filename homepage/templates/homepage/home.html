@@ -362,7 +362,7 @@
             <!-- Temperature List (Left Side) -->
             <div class="col-4">
                 <div class="temperature-list" v-if="!loading && !error">
-                    <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk || location.location" @click="goToDeviceDetail(location.location)">
+                    <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk || location.location" @click="goToDeviceDetail(location)">
                         <div class="temp-location">
                             <i :class="`fas fa-${location.icon}`"></i>
                             [[ location.location ]]
@@ -485,8 +485,13 @@
                 });
 
                 const getDeviceDetailUrl = (location) => {
-                    const deviceName = location.toLowerCase().replace(/\s+/g, '-');
-                    return `/device/${deviceName}/`;
+                    if (location.location_detail_path) {
+                        return location.location_detail_path;
+                    }
+
+                    const locationId = location.pk;
+                    const slug = location.location_slug || location.location.toLowerCase().replace(/\s+/g, '-');
+                    return `/location/${locationId}/${slug}/`;
                 };
 
                 const goToDeviceDetail = (location) => {

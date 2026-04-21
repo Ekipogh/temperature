@@ -10,26 +10,31 @@ from django.utils.text import slugify
 from homepage.models import Location, Temperature
 
 
-def resolve_location(location_name):
-    """Resolve a location slug to a stored Location object."""
-    requested_slug = slugify(location_name)
-    if not requested_slug:
+def resolve_location(location_id, location_slug):
+    """Resolve a location detail URL to a stored Location object."""
+    if not location_slug:
         return None
 
-    for location in Location.objects.all().order_by("name"):
-        if slugify(location.name) == requested_slug:
-            return location
+    location = Location.objects.filter(pk=location_id).first()
+    if location is None:
+        return None
 
-    return None
+    if slugify(location.name) != location_slug:
+        return None
+
+    return location
 
 
-def location_detail(request, location_name):
+def location_detail(request, location_id, location_slug):
     """Display detailed statistics for a specific device/location."""
-    location = resolve_location(location_name)
+    location = resolve_location(location_id, location_slug)
+    if not location:
+        raise Http404("No temperature data found for the requested location")
+
     location_readings = Temperature.objects.filter(device__location=location)
     location_readings = location_readings.select_related("device", "device__location")
 
-    if not location or not location_readings.exists():
+    if not location_readings.exists():
         raise Http404(f"No temperature data found for location: {location}")
 
     # Get current time for calculations
@@ -220,7 +225,7 @@ def location_detail(request, location_name):
     monthly_data.reverse()
 
     context = {
-        "location_name": location_name,
+        "location_name": location.name,
         "location": location,
         "latest_reading": latest_reading,
         "hourly_avg": hourly_avg,

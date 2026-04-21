@@ -43,7 +43,7 @@ class Device(models.Model):
     )
     location = models.ForeignKey(
         Location,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="devices",
         help_text="Location where the device is placed",
     )
@@ -80,7 +80,7 @@ class Device(models.Model):
         # Validate that MAC address is provided for device types that require it
         if self.device_type in self.IDENTIFIER_REQUIRED_DEVICE_TYPES:
             if not self.mac_address:
-                    raise ValidationError(
+                raise ValidationError(
                     f"{self.device_type} devices require a MAC address or device identifier"
                 )
 
@@ -102,10 +102,8 @@ class Temperature(models.Model):
     )
     temperature = models.FloatField(
         validators=[
-            MinValueValidator(-50.0,
-                              message="Temperature cannot be below -50°C"),
-            MaxValueValidator(
-                70.0, message="Temperature cannot be above 70°C"),
+            MinValueValidator(-50.0, message="Temperature cannot be below -50°C"),
+            MaxValueValidator(70.0, message="Temperature cannot be above 70°C"),
         ],
         help_text="Temperature in Celsius",
     )
@@ -147,9 +145,7 @@ class Temperature(models.Model):
         humidity_str = (
             f", {self.humidity}% humidity" if self.humidity is not None else ""
         )
-        return (
-            f"{self.device.name} ({self.location}) - {self.temperature}°C{humidity_str} at {self.timestamp}"
-        )
+        return f"{self.device.name} ({self.location}) - {self.temperature}°C{humidity_str} at {self.timestamp}"
 
     @property
     def location(self):

@@ -12,18 +12,19 @@ from pathlib import Path
 import django
 from django.db import connection
 
-from homepage.models import Temperature
-
 # Setup Django
-project_dir = Path(__file__).parent
+project_dir = Path(__file__).resolve().parent.parent
 sys.path.append(str(project_dir))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "temperature.settings")
 django.setup()
 
+from homepage.models import Temperature
+from temperature.settings import DATABASE_PATH
+
 
 class DatabaseMaintenance:
     def __init__(self):
-        self.db_path = Path(__file__).parent / "db.sqlite3"
+        self.db_path = Path(DATABASE_PATH)
 
     def get_database_stats(self):
         """Get comprehensive database statistics."""
@@ -43,10 +44,19 @@ class DatabaseMaintenance:
             ).days
 
             # Records per location
-            locations = Temperature.objects.values("location").distinct()
+            locations = (
+                Temperature.objects.values("device__location__name")
+                .distinct()
+                .order_by("device__location__name")
+            )
             for loc in locations:
-                location_name = loc["location"]
-                count = Temperature.objects.filter(location=location_name).count()
+                location_name = loc["device__location__name"]
+                if not location_name:
+                    continue
+
+                count = Temperature.objects.filter(
+                    device__location__name=location_name
+                ).count()
                 stats[f'records_{location_name.lower().replace(" ", "_")}'] = count
 
         # File size
@@ -130,10 +140,10 @@ class DatabaseMaintenance:
                     "CREATE INDEX IF NOT EXISTS idx_temperature_timestamp ON homepage_temperature(timestamp);"
                 )
                 cursor.execute(
-                    "CREATE INDEX IF NOT EXISTS idx_temperature_location ON homepage_temperature(location);"
+                    "CREATE INDEX IF NOT EXISTS idx_temperature_device ON homepage_temperature(device_id);"
                 )
                 cursor.execute(
-                    "CREATE INDEX IF NOT EXISTS idx_temperature_location_timestamp ON homepage_temperature(location, timestamp);"
+                    "CREATE INDEX IF NOT EXISTS idx_temperature_device_timestamp ON homepage_temperature(device_id, timestamp);"
                 )
                 print("✅ Indexes created/verified")
             except Exception as e:

@@ -423,6 +423,7 @@ class TemperatureViewTests(TestCase):
             self.assertIn("timestamp", item)
             self.assertIn("location", item)
             self.assertIn("location_slug", item)
+            self.assertIn("location_detail_path", item)
             self.assertIn("temperature", item)
             self.assertIn("humidity", item)
 

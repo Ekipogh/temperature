@@ -58,6 +58,7 @@ def get_latest_temperatures(locations):
                 "location": location,
                 "location_name": location.name,
                 "location_slug": slugify(location.name),
+                "location_detail_path": f"/location/{location.pk}/{slugify(location.name)}/",
                 "temperature": sum(reading.temperature for reading in latest_readings)
                 / len(latest_readings),
                 "humidity": (
@@ -339,6 +340,7 @@ def temeperature_data(request):
             "timestamp": latest["timestamp"].isoformat(),
             "location": latest["location_name"],
             "location_slug": latest["location_slug"],
+            "location_detail_path": latest["location_detail_path"],
             "temperature": latest["temperature"],
             "humidity": latest["humidity"],
             "device_count": latest["count"],
