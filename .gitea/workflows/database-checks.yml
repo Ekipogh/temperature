@@ -153,18 +153,21 @@ jobs:
 
         from django.test.utils import override_settings
         from django.db import connection
-        from homepage.models import Temperature
+        from homepage.models import Temperature, Device
         from django.utils import timezone
+
+        living_room = Device.objects.create(name='Living Room', location='Living Room', device_type='test')
+        bedroom = Device.objects.create(name='Bedroom', location='Bedroom', device_type='test')
 
         # Create some test data for performance testing
         Temperature.objects.create(
-            location='Living Room',
+            device=living_room,
             temperature=22.5,
             humidity=65.0,
             timestamp=timezone.now()
         )
         Temperature.objects.create(
-            location='Bedroom',
+            device=bedroom,
             temperature=20.0,
             humidity=60.0,
             timestamp=timezone.now()
@@ -177,7 +180,7 @@ jobs:
             print(f'Query count for basic listing: {len(connection.queries)}')
 
             connection.queries_log.clear()
-            result = Temperature.objects.filter(location='Living Room').order_by('-timestamp').first()
+            result = Temperature.objects.filter(device=living_room).order_by('-timestamp').first()
             print(f'Query count for latest temperature: {len(connection.queries)}')
             if result:
                 print(f'Found temperature: {result.temperature}°C')
