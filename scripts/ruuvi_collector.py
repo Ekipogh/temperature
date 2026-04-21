@@ -109,10 +109,15 @@ class RuuviCollector:
         if not device_config:
             return False
 
+        device = Device.objects.filter(mac_address=device_config.get("identifier")).first()
+        if not device:
+            logger.warning("Unknown device name: %s", device_config.get("name", "Unknown"))
+            return False
+
         try:
             record = Temperature(
                 timestamp=timezone.now(),
-                location=device_config["location"],
+                device=device,
                 temperature=temperature,
                 humidity=humidity,
             )

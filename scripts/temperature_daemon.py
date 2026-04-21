@@ -761,38 +761,38 @@ class TemperatureDaemon:
         return status.get("humidity")
 
     def store_temperature(
-        self, device_name: str, temperature: float, humidity: Optional[float]
+        self, device_id: str, temperature: float, humidity: Optional[float]
     ) -> bool:
         """Store temperature reading in database with error handling and validation."""
         try:
             # Import here to avoid circular import issues
             from django.db import transaction
 
-            from homepage.models import Temperature
+            from homepage.models import Temperature, Device
 
             # Validate inputs
             if not isinstance(temperature, (int, float)):
                 logger.error(
-                    f"Invalid temperature type for {device_name}: {type(temperature)}"
+                    f"Invalid temperature type for {device_id}: {type(temperature)}"
                 )
                 return False
 
             if humidity is not None and not isinstance(humidity, (int, float)):
                 logger.error(
-                    f"Invalid humidity type for {device_name}: {type(humidity)}"
+                    f"Invalid humidity type for {device_id}: {type(humidity)}"
                 )
                 return False
 
-            device_config = self.devices.get(device_name, {})
-            location = device_config.get("location", "Unknown")
+            device_config = self.devices.get(device_id, {})
+            device = Device.objects.filter(mac_address=device_config.get("identifier")).first()
 
-            if location == "Unknown":
-                logger.warning("Unknown device name: %s", device_name)
+            if not device:
+                logger.warning("Unknown device name: %s", device_config.get("name", "Unknown"))
 
             # Use atomic transaction for data integrity
             with transaction.atomic():
                 temperature_record = Temperature(
-                    location=location,
+                    device=device,
                     temperature=temperature,
                     humidity=humidity,
                     timestamp=timezone.now(),
@@ -804,13 +804,13 @@ class TemperatureDaemon:
             logger.info(
                 "Stored temperature %s°C for %s, humidity %s%%",
                 temperature,
-                location,
+                device_config.get("name", "Unknown"),
                 humidity,
             )
             return True
 
         except Exception as e:
-            logger.error(f"Failed to store temperature for {device_name}: {e}")
+            logger.error(f"Failed to store temperature for {device_config.get('name', 'Unknown')}: {e}")
             return False
 
     def run(self):

@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 from django.test import TestCase
 
-from homepage.models import Device, Temperature
+from homepage.models import Device, Location, Temperature
 from homepage.test_utils import (
     MockSwitchBot,
     MockSwitchBotDevice,
@@ -33,38 +33,43 @@ class TemperatureDaemonTestCase(TestCase):
         self.env_patcher.start()
 
         Device.objects.all().delete()
+        self.locations = {
+            name: Location.objects.create(name=name)
+            for name in ["Living Room", "Bedroom", "Office", "Outdoor"]
+        }
         self.switchbot_devices = [
             Device.objects.create(
                 name="Living Room Sensor",
-                location="Living Room",
+                location=self.locations["Living Room"],
                 device_type="switchbot",
                 mac_address="MAC001",
                 is_active=True,
             ),
             Device.objects.create(
                 name="Bedroom Sensor",
-                location="Bedroom",
+                location=self.locations["Bedroom"],
                 device_type="switchbot",
                 mac_address="MAC002",
                 is_active=True,
             ),
             Device.objects.create(
                 name="Office Sensor",
-                location="Office",
+                location=self.locations["Office"],
                 device_type="switchbot",
                 mac_address="MAC003",
                 is_active=True,
             ),
             Device.objects.create(
                 name="Outdoor Sensor",
-                location="Outdoor",
+                location=self.locations["Outdoor"],
                 device_type="switchbot",
                 mac_address="MAC004",
                 is_active=True,
             ),
         ]
         self.device_keys_by_location = {
-            device.location: f"device_{device.pk}" for device in self.switchbot_devices
+            device.location.name: f"device_{device.pk}"
+            for device in self.switchbot_devices
         }
         self.primary_device_key = self.device_keys_by_location["Living Room"]
 
@@ -408,7 +413,9 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         self.assertTrue(success)
 
         # Verify record was created
-        temp_record = Temperature.objects.filter(location="Living Room").first()
+        temp_record = Temperature.objects.filter(
+            device__location__name="Living Room"
+        ).first()
         self.assertIsNotNone(temp_record)
         if temp_record:
             self.assertEqual(temp_record.temperature, 22.5)
@@ -432,13 +439,8 @@ class TemperatureDaemonDataCollectionTests(TemperatureDaemonTestCase):
         """Test temperature storage for unknown device."""
         success = self.daemon.store_temperature("unknown_device", 22.5, 65.0)
 
-        # Should still succeed but log warning
-        self.assertTrue(success)
-
-        temp_record = Temperature.objects.first()
-        self.assertIsNotNone(temp_record)
-        if temp_record:
-            self.assertEqual(temp_record.location, "Unknown")
+        self.assertFalse(success)
+        self.assertEqual(Temperature.objects.count(), 0)
 
     def test_flatline_detection_activates_after_five_identical_cycles(self):
         """Flatline detection should trigger for repeated per-device snapshots."""
@@ -549,14 +551,14 @@ class TemperatureDaemonMainLoopTests(TemperatureDaemonTestCase):
         Device.objects.filter(device_type="switchbot").delete()
         Device.objects.create(
             name="Garage Ruuvi",
-            location="Garage",
+            location=Location.objects.create(name="Garage"),
             device_type="ruuvi",
             mac_address="AA:BB:CC:DD:EE:FF",
             is_active=True,
         )
         Device.objects.create(
             name="Landing Govee",
-            location="Landing",
+            location=Location.objects.create(name="Landing"),
             device_type="govee",
             mac_address="11:22:33:44:55:66",
             is_active=True,

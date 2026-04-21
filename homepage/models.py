@@ -81,7 +81,7 @@ class Device(models.Model):
         if self.device_type in self.IDENTIFIER_REQUIRED_DEVICE_TYPES:
             if not self.mac_address:
                 raise ValidationError(
-                    f"{self.get_device_type_display()} devices require a MAC address or device identifier"
+                    f"{self.device_type} devices require a MAC address or device identifier"
                 )
 
     def save(self, *args, **kwargs):
@@ -135,7 +135,7 @@ class Temperature(models.Model):
         super().clean()
 
         # Additional validation
-        if not self.device_id:
+        if getattr(self, "device_id", None) is None:
             raise ValidationError("Device is required")
 
     def save(self, *args, **kwargs):

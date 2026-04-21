@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from homepage.models import Device, Temperature
+from homepage.models import Device, Location, Temperature
 from homepage.test_utils import MockRuuviService
 
 
@@ -11,9 +11,10 @@ class RuuviCollectorTests(TestCase):
     """Tests for the host-side Ruuvi collector."""
 
     def test_collect_once_stores_ruuvi_readings(self):
+        garage = Location.objects.create(name="Garage")
         Device.objects.create(
             name="Garage Ruuvi",
-            location="Garage",
+            location=garage,
             device_type="ruuvi",
             mac_address="AA:BB:CC:DD:EE:FF",
             is_active=True,
@@ -34,7 +35,7 @@ class RuuviCollectorTests(TestCase):
 
             self.assertTrue(collector.collect_once())
 
-        reading = Temperature.objects.get(location="Garage")
+        reading = Temperature.objects.get(device__location__name="Garage")
         self.assertEqual(reading.temperature, 18.4)
         self.assertEqual(reading.humidity, 52.1)
 

@@ -5,17 +5,29 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from homepage.models import Temperature
+from homepage.models import Device, Location, Temperature
 
 
 class CleanupFlatlinesCommandTests(TestCase):
     def setUp(self):
         now = timezone.now()
+        living_room = Location.objects.create(name="Living Room")
+        office = Location.objects.create(name="Office")
+        living_room_device = Device.objects.create(
+            name="Living Room Sensor",
+            location=living_room,
+            device_type="manual",
+        )
+        office_device = Device.objects.create(
+            name="Office Sensor",
+            location=office,
+            device_type="manual",
+        )
 
         # Flatline run for Living Room (6 identical points)
         for index in range(6):
             Temperature.objects.create(
-                location="Living Room",
+                device=living_room_device,
                 temperature=21.5,
                 humidity=47.0,
                 timestamp=now + timedelta(minutes=index),
@@ -24,7 +36,7 @@ class CleanupFlatlinesCommandTests(TestCase):
         # Non-flatline sequence
         for index in range(3):
             Temperature.objects.create(
-                location="Office",
+                device=office_device,
                 temperature=22.0 + index,
                 humidity=50.0 + index,
                 timestamp=now + timedelta(minutes=100 + index),
@@ -49,8 +61,14 @@ class CleanupFlatlinesCommandTests(TestCase):
         call_command("cleanup_flatlines", "--delete", stdout=output)
 
         # From a 6-row flatline run, default behavior keeps the first row.
-        self.assertEqual(Temperature.objects.filter(location="Living Room").count(), 1)
-        self.assertEqual(Temperature.objects.filter(location="Office").count(), 3)
+        self.assertEqual(
+            Temperature.objects.filter(device__location__name="Living Room").count(),
+            1,
+        )
+        self.assertEqual(
+            Temperature.objects.filter(device__location__name="Office").count(),
+            3,
+        )
 
         rendered = output.getvalue()
         self.assertIn("Deleted 5 flatline rows", rendered)
@@ -62,8 +80,14 @@ class CleanupFlatlinesCommandTests(TestCase):
             "cleanup_flatlines", "--delete", "--delete-full-runs", stdout=output
         )
 
-        self.assertEqual(Temperature.objects.filter(location="Living Room").count(), 0)
-        self.assertEqual(Temperature.objects.filter(location="Office").count(), 3)
+        self.assertEqual(
+            Temperature.objects.filter(device__location__name="Living Room").count(),
+            0,
+        )
+        self.assertEqual(
+            Temperature.objects.filter(device__location__name="Office").count(),
+            3,
+        )
 
         rendered = output.getvalue()
         self.assertIn("Deleted 6 flatline rows", rendered)

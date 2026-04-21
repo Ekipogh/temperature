@@ -82,15 +82,21 @@ class DjangoDatabaseService:
         return dt_utc
 
     def save_temperature_humidity(
-        self, timestamp_str: str, location: str, temperature: float, humidity: float
+        self, timestamp_str: str, device_name: str, temperature: float, humidity: float
     ):
         timestamp = self.convert_timestamp(timestamp_str)
 
-        from homepage.models import Temperature
+        from homepage.models import Temperature, Device
+
+        device = Device.objects.filter(mac_address=device_name).first()
+
+        if not device:
+            logger.warning(f"Unknown device name: {device_name}")
+            return
 
         temp_record = Temperature(
             timestamp=timestamp,
-            location=location,
+            device=device,
             temperature=temperature,
             humidity=humidity,
         )
