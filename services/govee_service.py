@@ -86,7 +86,7 @@ class DjangoDatabaseService:
     ):
         timestamp = self.convert_timestamp(timestamp_str)
 
-        from homepage.models import Temperature, Device
+        from homepage.models import Device, Temperature
 
         device = Device.objects.filter(mac_address=device_name).first()
 

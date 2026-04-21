@@ -768,7 +768,7 @@ class TemperatureDaemon:
             # Import here to avoid circular import issues
             from django.db import transaction
 
-            from homepage.models import Temperature, Device
+            from homepage.models import Device, Temperature
 
             # Validate inputs
             if not isinstance(temperature, (int, float)):

@@ -6,8 +6,8 @@ from pathlib import Path
 from django.db import models
 from django.http import JsonResponse
 from django.shortcuts import render
-from django.utils.text import slugify
 from django.utils import timezone
+from django.utils.text import slugify
 
 from homepage.models import Device, Location, Temperature
 
