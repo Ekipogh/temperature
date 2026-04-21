@@ -10,21 +10,37 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'temperature.settings')
 django.setup()
 
 from django.test import TestCase, Client
-from homepage.models import Temperature
+from homepage.models import Device, Location, Temperature
 from django.utils import timezone
 from datetime import timedelta
+
+
+def ensure_location(name):
+    location, _ = Location.objects.get_or_create(name=name)
+    return location
+
+
+def create_device(name, location_name, mac_address=None):
+    return Device.objects.create(
+        name=name,
+        location=ensure_location(location_name),
+        device_type="manual" if mac_address is None else "switchbot",
+        mac_address=mac_address,
+        is_active=True,
+    )
 
 
 class DeviceDetailTests(TestCase):
     def setUp(self):
         """Create test data for device detail tests."""
         self.client = Client()
+        device = create_device("Garden Shed Sensor", "Garden Shed")
 
         # Create test temperature data
         base_time = timezone.now()
         for i in range(10):
             Temperature.objects.create(
-                location='Garden Shed',
+                device=device,
                 temperature=20.0 + i,
                 humidity=50.0 + i,
                 timestamp=base_time - timedelta(hours=i)
@@ -34,7 +50,7 @@ class DeviceDetailTests(TestCase):
         """Test that device detail view loads successfully."""
         response = self.client.get('/device/garden-shed/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Garden Shed Device Dashboard')
+        self.assertContains(response, 'Garden Shed Location Dashboard')
         self.assertContains(response, 'Temperature')
         self.assertContains(response, 'Humidity')
 
@@ -65,8 +81,9 @@ class DeviceDetailTests(TestCase):
 
         for device_name, location in test_cases:
             # Create some data for this location
+            device = create_device(f'{location} Sensor', location)
             Temperature.objects.create(
-                location=location,
+                device=device,
                 temperature=20.0,
                 humidity=50.0,
                 timestamp=timezone.now()

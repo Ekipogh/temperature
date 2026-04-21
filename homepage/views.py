@@ -6,9 +6,10 @@ from pathlib import Path
 from django.db import models
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.utils.text import slugify
 from django.utils import timezone
 
-from homepage.models import Device, Temperature
+from homepage.models import Device, Location, Temperature
 
 # Optional import for SwitchBot service
 try:
@@ -21,31 +22,53 @@ except ImportError:
     get_switchbot_service = None
 
 
-def get_active_locations():
-    """Get the current dashboard locations from the database."""
-    try:
-        active_devices = Device.objects.filter(is_active=True).order_by("location")
-        if active_devices.exists():
-            return list(active_devices.values_list("location", flat=True).distinct())
-    except Exception as e:
-        print(f"Error fetching active locations: {e}")
-
-    return list(
-        Temperature.objects.order_by("location")
-        .values_list("location", flat=True)
-        .distinct()
-    )
-
-
 def get_latest_temperatures(locations):
-    """Return the latest reading for each requested location."""
+    """Return the average latest reading for each device for each requested location."""
     latest_data = []
     for location in locations:
-        latest = (
-            Temperature.objects.filter(location=location).order_by("-timestamp").first()
+        devices = Device.objects.filter(location=location).order_by("name")
+        latest_readings = []
+        latest_timestamp = None
+
+        for device in devices:
+            latest = Temperature.objects.filter(device=device).order_by("-timestamp").first()
+            if latest is None:
+                continue
+
+            latest_readings.append(latest)
+            latest_timestamp = (
+                latest.timestamp
+                if latest_timestamp is None
+                else max(latest_timestamp, latest.timestamp)
+            )
+
+        if not latest_readings:
+            continue
+
+        humidity_values = [
+            reading.humidity
+            for reading in latest_readings
+            if reading.humidity is not None
+        ]
+        latest_data.append(
+            {
+                "pk": location.pk,
+                "location": location,
+                "location_name": location.name,
+                "location_slug": slugify(location.name),
+                "temperature": sum(
+                    reading.temperature for reading in latest_readings
+                )
+                / len(latest_readings),
+                "humidity": (
+                    sum(humidity_values) / len(humidity_values)
+                    if humidity_values
+                    else None
+                ),
+                "count": len(latest_readings),
+                "timestamp": latest_timestamp,
+            }
         )
-        if latest:
-            latest_data.append(latest)
 
     return latest_data
 
@@ -62,18 +85,29 @@ def get_active_devices():
 def get_switchbot_devices():
     """Get active SwitchBot devices for temperature collection."""
     try:
-        switchbot_devices = Device.objects.filter(
-            is_active=True, device_type="switchbot"
+        return Device.objects.filter(
+            is_active=True,
+            device_type="switchbot",
+        ).exclude(
+            mac_address__isnull=True
+        ).exclude(
+            mac_address=""
         )
-        # Return as dict mapping location to MAC address for backward compatibility
-        device_map = {}
-        for device in switchbot_devices:
-            if device.mac_address:
-                device_map[device.location] = device.mac_address
-        return device_map
     except Exception as e:
         print(f"Error fetching SwitchBot devices: {e}")
-        return {}
+        return Device.objects.none()
+
+
+def get_or_create_location(location_name: str):
+    normalized_name = location_name.strip()
+    if not normalized_name:
+        return None
+
+    existing_location = Location.objects.filter(name__iexact=normalized_name).first()
+    if existing_location:
+        return existing_location
+
+    return Location.objects.create(name=normalized_name)
 
 
 def get_daemon_status():
@@ -229,7 +263,10 @@ def fetch_new_data():
     if SWITCHBOT_AVAILABLE and devices and get_switchbot_service:
         switchbot_service = get_switchbot_service()
 
-    for location, mac in devices.items():
+    for device in devices:
+        mac = device.mac_address
+        if not mac:
+            continue
         try:
             # Get device status which includes both temperature and humidity
             device_status = None
@@ -249,12 +286,14 @@ def fetch_new_data():
             # Save to database
             temp_record = Temperature(
                 timestamp=timezone.now(),
-                location=location,
+                device=device,
                 temperature=temperature,
                 humidity=humidity,
             )
             temp_record.save()
-            print(f"Saved data for {location}: {temperature}°C, {humidity}%")
+            print(
+                f"Saved data for {device.location.name} / {device.name}: {temperature}°C, {humidity}%"
+            )
         except Exception as e:
             print(f"Error fetching data from device {mac}: {e}")
 
@@ -266,12 +305,12 @@ def home(request):
 def basic(request):
     temeperature_data = [
         {
-            "location": latest.location,
-            "temperature": latest.temperature,
-            "timestamp": latest.timestamp,
-            "humidity": latest.humidity,
+            "location": latest["location_name"],
+            "temperature": latest["temperature"],
+            "timestamp": latest["timestamp"],
+            "humidity": latest["humidity"],
         }
-        for latest in get_latest_temperatures(get_active_locations())
+        for latest in get_latest_temperatures(Location.objects.all().order_by("name"))
     ]
     return render(
         request, "homepage/basic.html", {"temeperature_data": temeperature_data}
@@ -292,16 +331,18 @@ def temeperature_data(request):
             # Continue with database data even if device fetch fails
 
     # Always return the latest data from database
-    # Fix: Use a more robust approach to get distinct locations
+    locations = Location.objects.all().order_by("name")
     current_data = [
         {
-            "pk": latest.pk,
-            "timestamp": latest.timestamp.isoformat(),
-            "location": latest.location,
-            "temperature": latest.temperature,
-            "humidity": latest.humidity,
+            "pk": latest["pk"],
+            "timestamp": latest["timestamp"].isoformat(),
+            "location": latest["location_name"],
+            "location_slug": latest["location_slug"],
+            "temperature": latest["temperature"],
+            "humidity": latest["humidity"],
+            "device_count": latest["count"],
         }
-        for latest in get_latest_temperatures(get_active_locations())
+        for latest in get_latest_temperatures(locations)
     ]
 
     return JsonResponse(current_data, safe=False)
@@ -313,18 +354,18 @@ def historical_data(request):
     since = timezone.now() - timedelta(hours=hours)
 
     readings = Temperature.objects.filter(timestamp__gte=since)
-    active_locations = get_active_locations()
-    if active_locations:
-        readings = readings.filter(location__in=active_locations)
+    locations = Location.objects.all().order_by("name")
+    if locations.exists():
+        readings = readings.filter(device__location__in=locations)
     readings = readings.order_by("timestamp")
 
     # Group data by location
     data_by_location = {}
     for reading in readings:
-        if reading.location not in data_by_location:
-            data_by_location[reading.location] = []
+        if reading.location.name not in data_by_location:
+            data_by_location[reading.location.name] = []
 
-        data_by_location[reading.location].append(
+        data_by_location[reading.location.name].append(
             {
                 "timestamp": reading.timestamp.isoformat(),
                 "temperature": reading.temperature,
@@ -402,7 +443,8 @@ def manage_devices(request):
             name = request.POST.get("name", "").strip()
             device_type = request.POST.get("device_type", "")
             mac_address = request.POST.get("mac_address", "").strip()
-            location = request.POST.get("location", "").strip()
+            location_name = request.POST.get("location", "").strip()
+            location = get_or_create_location(location_name) if location_name else None
 
             if name and device_type and location:
                 try:
@@ -469,7 +511,10 @@ def manage_devices(request):
                     name = request.POST.get("name", "").strip()
                     device_type = request.POST.get("device_type", "")
                     mac_address = request.POST.get("mac_address", "").strip()
-                    location = request.POST.get("location", "").strip()
+                    location_name = request.POST.get("location", "").strip()
+                    location = (
+                        get_or_create_location(location_name) if location_name else None
+                    )
 
                     if name and device_type and location:
                         # Store the original name for the success message
@@ -511,10 +556,12 @@ def manage_devices(request):
 
     # GET request - display the management page
     devices = Device.objects.all().order_by("location", "name")
+    locations = Location.objects.all().order_by("name")
 
     context = {
         "devices": devices,
         "device_types": Device.DEVICE_TYPES,
+        "locations": locations,
     }
 
     return render(request, "homepage/manage_devices.html", context)

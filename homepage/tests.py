@@ -9,9 +9,57 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from homepage.models import Device, Temperature
+from homepage.models import Device, Location, Temperature
 from homepage.test_utils import MockSwitchBotService
 from homepage.views import fetch_new_data
+
+
+def ensure_location(name: str) -> Location:
+    location, _ = Location.objects.get_or_create(name=name.strip())
+    return location
+
+
+def create_device(
+    name: str,
+    location_name: str,
+    device_type: str = "manual",
+    mac_address=None,
+    is_active: bool = True,
+) -> Device:
+    return Device.objects.create(
+        name=name,
+        location=ensure_location(location_name),
+        device_type=device_type,
+        mac_address=mac_address,
+        is_active=is_active,
+    )
+
+
+def create_temperature(
+    *,
+    timestamp,
+    location_name: str,
+    temperature: float,
+    humidity,
+    device: Device | None = None,
+    device_name: str | None = None,
+    device_type: str = "manual",
+    mac_address=None,
+) -> Temperature:
+    if device is None:
+        device = create_device(
+            name=device_name or f"{location_name} Sensor",
+            location_name=location_name,
+            device_type=device_type,
+            mac_address=mac_address,
+        )
+
+    return Temperature.objects.create(
+        timestamp=timestamp,
+        device=device,
+        temperature=temperature,
+        humidity=humidity,
+    )
 
 
 class TemperatureModelTests(TestCase):
@@ -19,9 +67,11 @@ class TemperatureModelTests(TestCase):
 
     def setUp(self):
         """Set up test data."""
+        self.location = ensure_location("Living Room")
+        self.device = create_device("Living Room Sensor", "Living Room")
         self.valid_temperature_data = {
             "timestamp": timezone.now(),
-            "location": "Living Room",
+            "device": self.device,
             "temperature": 22.5,
             "humidity": 45.0,
         }
@@ -29,7 +79,7 @@ class TemperatureModelTests(TestCase):
     def test_temperature_model_creation(self):
         """Test creating a temperature record with valid data."""
         temp = Temperature.objects.create(**self.valid_temperature_data)
-        self.assertEqual(temp.location, "Living Room")
+        self.assertEqual(temp.location.name, "Living Room")
         self.assertEqual(temp.temperature, 22.5)
         self.assertEqual(temp.humidity, 45.0)
         self.assertIsNotNone(temp.timestamp)
@@ -37,7 +87,9 @@ class TemperatureModelTests(TestCase):
     def test_temperature_model_str_representation(self):
         """Test the string representation of temperature model."""
         temp = Temperature.objects.create(**self.valid_temperature_data)
-        expected_str = f"Living Room - 22.5°C, 45.0% humidity at {temp.timestamp}"
+        expected_str = (
+            f"Living Room Sensor (Living Room) - 22.5°C, 45.0% humidity at {temp.timestamp}"
+        )
         self.assertEqual(str(temp), expected_str)
 
     def test_temperature_model_str_without_humidity(self):
@@ -45,7 +97,7 @@ class TemperatureModelTests(TestCase):
         data = self.valid_temperature_data.copy()
         data["humidity"] = None
         temp = Temperature.objects.create(**data)
-        expected_str = f"Living Room - 22.5°C at {temp.timestamp}"
+        expected_str = f"Living Room Sensor (Living Room) - 22.5°C at {temp.timestamp}"
         self.assertEqual(str(temp), expected_str)
 
     def test_temperature_fahrenheit_conversion(self):
@@ -60,7 +112,7 @@ class TemperatureModelTests(TestCase):
         with self.assertRaises(ValidationError):
             temp = Temperature(
                 timestamp=timezone.now(),
-                location="Test",
+                device=self.device,
                 temperature=-60.0,  # Below minimum
                 humidity=50.0,
             )
@@ -70,7 +122,7 @@ class TemperatureModelTests(TestCase):
         with self.assertRaises(ValidationError):
             temp = Temperature(
                 timestamp=timezone.now(),
-                location="Test",
+                device=self.device,
                 temperature=80.0,  # Above maximum
                 humidity=50.0,
             )
@@ -82,7 +134,7 @@ class TemperatureModelTests(TestCase):
         with self.assertRaises(ValidationError):
             temp = Temperature(
                 timestamp=timezone.now(),
-                location="Test",
+                device=self.device,
                 temperature=20.0,
                 humidity=-5.0,  # Below minimum
             )
@@ -92,29 +144,17 @@ class TemperatureModelTests(TestCase):
         with self.assertRaises(ValidationError):
             temp = Temperature(
                 timestamp=timezone.now(),
-                location="Test",
+                device=self.device,
                 temperature=20.0,
                 humidity=105.0,  # Above maximum
             )
             temp.full_clean()
 
-    def test_location_normalization(self):
-        """Test that location names are normalized (title case, stripped)."""
-        temp = Temperature(
-            timestamp=timezone.now(),
-            location="  living room  ",  # Lowercase with spaces
-            temperature=20.0,
-            humidity=50.0,
-        )
-        temp.full_clean()
-        self.assertEqual(temp.location, "Living Room")
-
-    def test_empty_location_validation(self):
-        """Test that empty locations raise validation error."""
+    def test_device_is_required(self):
+        """Test that temperature readings require an associated device."""
         with self.assertRaises(ValidationError):
             temp = Temperature(
                 timestamp=timezone.now(),
-                location="   ",  # Only whitespace
                 temperature=20.0,
                 humidity=50.0,
             )
@@ -126,11 +166,18 @@ class TemperatureModelTests(TestCase):
         old_time = timezone.now() - timedelta(hours=2)
         new_time = timezone.now()
 
+        device = create_device("Test Sensor", "Test")
         Temperature.objects.create(
-            timestamp=old_time, location="Test", temperature=20.0, humidity=50.0
+            timestamp=old_time,
+            device=device,
+            temperature=20.0,
+            humidity=50.0,
         )
         newer_temp = Temperature.objects.create(
-            timestamp=new_time, location="Test", temperature=22.0, humidity=55.0
+            timestamp=new_time,
+            device=device,
+            temperature=22.0,
+            humidity=55.0,
         )
 
         # Get all temperatures - should be ordered by newest first
@@ -145,27 +192,27 @@ class DeviceModelTests(TestCase):
         with self.assertRaises(ValidationError):
             device = Device(
                 name="Garage Ruuvi",
-                location="garage",
+                location=ensure_location("Garage"),
                 device_type="ruuvi",
                 mac_address="",
             )
             device.full_clean()
 
-    def test_ruuvi_device_normalizes_identifier_and_location(self):
+    def test_ruuvi_device_normalizes_identifier(self):
         device = Device.objects.create(
             name="Garage Ruuvi",
-            location="  garage  ",
+            location=ensure_location("Garage"),
             device_type="ruuvi",
             mac_address="aa:bb:cc:dd:ee:ff",
         )
 
-        self.assertEqual(device.location, "Garage")
+        self.assertEqual(device.location.name, "Garage")
         self.assertEqual(device.mac_address, "AA:BB:CC:DD:EE:FF")
 
     def test_manual_device_can_omit_identifier(self):
         device = Device.objects.create(
             name="Manual Sensor",
-            location="Loft",
+            location=ensure_location("Loft"),
             device_type="manual",
             mac_address=None,
         )
@@ -183,7 +230,7 @@ class DeviceManagementViewTests(TestCase):
         # Create a test device
         self.test_device = Device.objects.create(
             name="Test Device",
-            location="Test Location",
+            location=ensure_location("Test Location"),
             device_type="switchbot",
             mac_address="AA:BB:CC:DD:EE:FF",
             is_active=True,
@@ -212,7 +259,7 @@ class DeviceManagementViewTests(TestCase):
         # Check that device was created
         device = Device.objects.get(name="New Device")
         self.assertEqual(device.device_type, "govee")
-        self.assertEqual(device.location, "Living Room")
+        self.assertEqual(device.location.name, "Living Room")
         self.assertEqual(device.mac_address, "BB:CC:DD:EE:FF:AA")
 
     def test_edit_device(self):
@@ -235,7 +282,7 @@ class DeviceManagementViewTests(TestCase):
         # Check that device was updated
         self.assertEqual(self.test_device.name, "Updated Device Name")
         self.assertEqual(self.test_device.device_type, "govee")
-        self.assertEqual(self.test_device.location, "Updated Location")
+        self.assertEqual(self.test_device.location.name, "Updated Location")
         self.assertEqual(self.test_device.mac_address, "CC:DD:EE:FF:AA:BB")
 
     def test_edit_device_validation(self):
@@ -318,15 +365,16 @@ class TemperatureViewTests(TestCase):
         # Clear any existing data to ensure test isolation
         Temperature.objects.all().delete()
         Device.objects.all().delete()
+        Location.objects.all().delete()
 
         # Create test temperature data
         locations = ["Atrium", "Server Room", "Workshop", "Patio"]
         base_time = timezone.now()
 
         for i, location in enumerate(locations):
-            Device.objects.create(
+            device = Device.objects.create(
                 name=f"{location} Sensor",
-                location=location,
+                location=ensure_location(location),
                 device_type="switchbot",
                 mac_address=f"AA:BB:CC:DD:EE:{i:02X}",
                 is_active=True,
@@ -334,7 +382,7 @@ class TemperatureViewTests(TestCase):
             for j in range(3):  # Create 3 readings per location
                 temp = Temperature.objects.create(
                     timestamp=base_time - timedelta(hours=j),
-                    location=location,
+                    device=device,
                     temperature=20.0 + i + j,
                     humidity=50.0 + i * 5,
                 )
@@ -374,6 +422,7 @@ class TemperatureViewTests(TestCase):
             self.assertIn("pk", item)
             self.assertIn("timestamp", item)
             self.assertIn("location", item)
+            self.assertIn("location_slug", item)
             self.assertIn("temperature", item)
             self.assertIn("humidity", item)
 
@@ -417,9 +466,9 @@ class TemperatureViewTests(TestCase):
         """Test that historical data properly filters by time range."""
         # Create old data that should be filtered out
         old_time = timezone.now() - timedelta(hours=48)
-        Temperature.objects.create(
+        create_temperature(
             timestamp=old_time,
-            location="Test Location",
+            location_name="Test Location",
             temperature=15.0,
             humidity=40.0,
         )
@@ -571,28 +620,28 @@ class FetchNewDataTests(TestCase):
         # Create Device objects for the test (MAC addresses will be converted to uppercase by the model)
         Device.objects.create(
             name="Living Room Sensor",
-            location="Living Room",
+            location=ensure_location("Living Room"),
             device_type="switchbot",
             mac_address="test_mac_1",  # Will become TEST_MAC_1
             is_active=True,
         )
         Device.objects.create(
             name="Bedroom Sensor",
-            location="Bedroom",
+            location=ensure_location("Bedroom"),
             device_type="switchbot",
             mac_address="test_mac_2",  # Will become TEST_MAC_2
             is_active=True,
         )
         Device.objects.create(
             name="Office Sensor",
-            location="Office",
+            location=ensure_location("Office"),
             device_type="switchbot",
             mac_address="test_mac_3",  # Will become TEST_MAC_3
             is_active=True,
         )
         Device.objects.create(
             name="Outdoor Sensor",
-            location="Outdoor",
+            location=ensure_location("Outdoor"),
             device_type="switchbot",
             mac_address="test_mac_4",  # Will become TEST_MAC_4
             is_active=True,
@@ -600,7 +649,7 @@ class FetchNewDataTests(TestCase):
 
         # Verify devices were created correctly (MAC addresses are stored as uppercase)
         self.assertEqual(Device.objects.count(), 4)
-        living_room_device = Device.objects.get(location="Living Room")
+        living_room_device = Device.objects.get(location__name="Living Room")
         self.assertEqual(living_room_device.mac_address, "TEST_MAC_1")
 
         # Create mock service with test data (using uppercase MAC addresses to match Device model)
@@ -622,7 +671,8 @@ class FetchNewDataTests(TestCase):
 
         # Check one of the created records
         living_room_temp = Temperature.objects.filter(
-            location="Living Room").first()
+            device__location__name="Living Room"
+        ).first()
         self.assertIsNotNone(living_room_temp)
         if living_room_temp:
             self.assertEqual(living_room_temp.temperature, 22.5)
@@ -713,13 +763,15 @@ class TemperatureIntegrationTests(TestCase):
         self.client = Client()
         # Clear any existing data to ensure test isolation
         Temperature.objects.all().delete()
+        Device.objects.all().delete()
+        Location.objects.all().delete()
 
     def test_full_workflow_without_devices(self):
         """Test the complete workflow without actual device communication."""
         # Create some test data
-        Temperature.objects.create(
+        create_temperature(
             timestamp=timezone.now(),
-            location="Living Room",
+            location_name="Living Room",
             temperature=23.5,
             humidity=55.0,
         )
@@ -760,39 +812,67 @@ class TemperatureIntegrationTests(TestCase):
         self.assertEqual(data, {})
 
     def test_multiple_readings_same_location(self):
-        """Test system handles multiple readings for same location correctly."""
+        """Current API should average the latest reading from every device in a location."""
         base_time = timezone.now()
 
         # Clear existing data to ensure clean test
         Temperature.objects.all().delete()
+        Device.objects.all().delete()
+        Location.objects.all().delete()
 
-        # Create multiple readings for a known location that will be included in API
         location = "Living Room"
-        for i in range(5):
-            Temperature.objects.create(
-                timestamp=base_time - timedelta(minutes=i * 5),
-                location=location,
-                temperature=20.0 + i,
-                humidity=50.0 + i,
-            )
+        first_device = create_device(
+            "Living Room Sensor A",
+            location,
+            device_type="switchbot",
+            mac_address="AA:BB:CC:DD:EE:01",
+        )
+        second_device = create_device(
+            "Living Room Sensor B",
+            location,
+            device_type="switchbot",
+            mac_address="AA:BB:CC:DD:EE:02",
+        )
 
-        # API should return only the latest reading per location
+        Temperature.objects.create(
+            timestamp=base_time - timedelta(minutes=10),
+            device=first_device,
+            temperature=19.0,
+            humidity=45.0,
+        )
+        Temperature.objects.create(
+            timestamp=base_time - timedelta(minutes=3),
+            device=first_device,
+            temperature=20.0,
+            humidity=50.0,
+        )
+        Temperature.objects.create(
+            timestamp=base_time - timedelta(minutes=8),
+            device=second_device,
+            temperature=23.0,
+            humidity=58.0,
+        )
+        Temperature.objects.create(
+            timestamp=base_time - timedelta(minutes=1),
+            device=second_device,
+            temperature=24.0,
+            humidity=60.0,
+        )
+
         response = self.client.get(reverse("temperature_data"))
         data = json.loads(response.content)
 
-        # Find the data for our test location
         test_location_data = [
-            item for item in data if item["location"] == location]
+            item for item in data if item["location"] == location
+        ]
 
-        # Should only have one entry for the location (the latest)
         self.assertEqual(len(test_location_data), 1)
-        # Latest reading should have the earliest timestamp (most recent)
-        self.assertEqual(test_location_data[0]["temperature"], 20.0)
-        self.assertEqual(test_location_data[0]["humidity"], 50.0)
+        self.assertEqual(test_location_data[0]["temperature"], 22.0)
+        self.assertEqual(test_location_data[0]["humidity"], 55.0)
+        self.assertEqual(test_location_data[0]["device_count"], 2)
 
-        # Historical data should include all readings
         historical_response = self.client.get(reverse("historical_data"))
         historical_data = json.loads(historical_response.content)
 
         self.assertIn(location, historical_data)
-        self.assertEqual(len(historical_data[location]), 5)
+        self.assertEqual(len(historical_data[location]), 4)

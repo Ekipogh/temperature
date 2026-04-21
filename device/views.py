@@ -7,37 +7,29 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.text import slugify
 
-from homepage.models import Device, Temperature
+from homepage.models import Location, Temperature
 
 
-def resolve_location(device_name):
-    """Resolve a device detail slug to a stored location without hardcoded maps."""
-    requested_slug = slugify(device_name)
+def resolve_location(location_name):
+    """Resolve a location slug to a stored Location object."""
+    requested_slug = slugify(location_name)
     if not requested_slug:
         return None
 
-    device_locations = Device.objects.order_by("location").values_list(
-        "location", flat=True
-    )
-    for location in device_locations.distinct():
-        if slugify(location) == requested_slug:
-            return location
-
-    temperature_locations = Temperature.objects.order_by("location").values_list(
-        "location", flat=True
-    )
-    for location in temperature_locations.distinct():
-        if slugify(location) == requested_slug:
+    for location in Location.objects.all().order_by("name"):
+        if slugify(location.name) == requested_slug:
             return location
 
     return None
 
 
-def device_detail(request, device_name):
+def location_detail(request, location_name):
     """Display detailed statistics for a specific device/location."""
-    location = resolve_location(device_name)
+    location = resolve_location(location_name)
+    location_readings = Temperature.objects.filter(device__location=location)
+    location_readings = location_readings.select_related("device", "device__location")
 
-    if not location or not Temperature.objects.filter(location=location).exists():
+    if not location or not location_readings.exists():
         raise Http404(f"No temperature data found for location: {location}")
 
     # Get current time for calculations
@@ -50,54 +42,42 @@ def device_detail(request, device_name):
     one_month_ago = now - timedelta(days=30)
 
     # Get latest reading
-    latest_reading = Temperature.objects.filter(location=location).first()
+    latest_reading = location_readings.first()
 
     # Calculate averages for different time periods
-    hourly_avg = Temperature.objects.filter(
-        location=location, timestamp__gte=one_hour_ago
-    ).aggregate(
+    hourly_avg = location_readings.filter(timestamp__gte=one_hour_ago).aggregate(
         avg_temp=models.Avg("temperature"),
         avg_humidity=models.Avg("humidity"),
         count=models.Count("id"),
     )
 
-    daily_avg = Temperature.objects.filter(
-        location=location, timestamp__gte=one_day_ago
-    ).aggregate(
+    daily_avg = location_readings.filter(timestamp__gte=one_day_ago).aggregate(
         avg_temp=models.Avg("temperature"),
         avg_humidity=models.Avg("humidity"),
         count=models.Count("id"),
     )
 
-    weekly_avg = Temperature.objects.filter(
-        location=location, timestamp__gte=one_week_ago
-    ).aggregate(
+    weekly_avg = location_readings.filter(timestamp__gte=one_week_ago).aggregate(
         avg_temp=models.Avg("temperature"),
         avg_humidity=models.Avg("humidity"),
         count=models.Count("id"),
     )
 
-    monthly_avg = Temperature.objects.filter(
-        location=location, timestamp__gte=one_month_ago
-    ).aggregate(
+    monthly_avg = location_readings.filter(timestamp__gte=one_month_ago).aggregate(
         avg_temp=models.Avg("temperature"),
         avg_humidity=models.Avg("humidity"),
         count=models.Count("id"),
     )
 
     # Get min/max values for different periods
-    daily_extremes = Temperature.objects.filter(
-        location=location, timestamp__gte=one_day_ago
-    ).aggregate(
+    daily_extremes = location_readings.filter(timestamp__gte=one_day_ago).aggregate(
         min_temp=models.Min("temperature"),
         max_temp=models.Max("temperature"),
         min_humidity=models.Min("humidity"),
         max_humidity=models.Max("humidity"),
     )
 
-    weekly_extremes = Temperature.objects.filter(
-        location=location, timestamp__gte=one_week_ago
-    ).aggregate(
+    weekly_extremes = location_readings.filter(timestamp__gte=one_week_ago).aggregate(
         min_temp=models.Min("temperature"),
         max_temp=models.Max("temperature"),
         min_humidity=models.Min("humidity"),
@@ -110,8 +90,8 @@ def device_detail(request, device_name):
         hour_start = now - timedelta(hours=i + 1)
         hour_end = now - timedelta(hours=i)
 
-        hour_avg = Temperature.objects.filter(
-            location=location, timestamp__gte=hour_start, timestamp__lt=hour_end
+        hour_avg = location_readings.filter(
+            timestamp__gte=hour_start, timestamp__lt=hour_end
         ).aggregate(
             avg_temp=models.Avg("temperature"),
             avg_humidity=models.Avg("humidity"),
@@ -145,8 +125,8 @@ def device_detail(request, device_name):
         )
         day_end = day_start + timedelta(days=1)
 
-        day_avg = Temperature.objects.filter(
-            location=location, timestamp__gte=day_start, timestamp__lt=day_end
+        day_avg = location_readings.filter(
+            timestamp__gte=day_start, timestamp__lt=day_end
         ).aggregate(
             avg_temp=models.Avg("temperature"),
             avg_humidity=models.Avg("humidity"),
@@ -182,12 +162,10 @@ def device_detail(request, device_name):
     daily_data.reverse()
 
     # Get recent readings for timeline
-    recent_readings = Temperature.objects.filter(location=location).order_by(
-        "-timestamp"
-    )[:20]
+    recent_readings = location_readings.order_by("-timestamp")[:20]
 
     # Calculate total statistics
-    total_stats = Temperature.objects.filter(location=location).aggregate(
+    total_stats = location_readings.aggregate(
         total_count=models.Count("id"),
         avg_temp=models.Avg("temperature"),
         avg_humidity=models.Avg("humidity"),
@@ -198,9 +176,7 @@ def device_detail(request, device_name):
     )
 
     # Get first and last reading dates
-    first_reading = (
-        Temperature.objects.filter(location=location).order_by("timestamp").first()
-    )
+    first_reading = location_readings.order_by("timestamp").first()
 
     # Monthly data
     monthly_data = []
@@ -211,8 +187,8 @@ def device_detail(request, device_name):
         next_month = (month_start + timedelta(days=32)).replace(day=1)
         month_end = next_month
 
-        month_avg = Temperature.objects.filter(
-            location=location, timestamp__gte=month_start, timestamp__lt=month_end
+        month_avg = location_readings.filter(
+            timestamp__gte=month_start, timestamp__lt=month_end
         ).aggregate(
             avg_temp=models.Avg("temperature"),
             avg_humidity=models.Avg("humidity"),
@@ -244,7 +220,7 @@ def device_detail(request, device_name):
     monthly_data.reverse()
 
     context = {
-        "device_name": device_name,
+        "location_name": location_name,
         "location": location,
         "latest_reading": latest_reading,
         "hourly_avg": hourly_avg,

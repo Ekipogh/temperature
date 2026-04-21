@@ -91,7 +91,7 @@ class Device(models.Model):
 
 class Temperature(models.Model):
     """Temperature readings from devices."""
-    
+
     # Index for time-based queries
     timestamp = models.DateTimeField(db_index=True)
     device = models.ForeignKey(
@@ -135,7 +135,7 @@ class Temperature(models.Model):
         super().clean()
 
         # Additional validation
-        if not self.device:
+        if not self.device_id:
             raise ValidationError("Device is required")
 
     def save(self, *args, **kwargs):

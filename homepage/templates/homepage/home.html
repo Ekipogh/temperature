@@ -362,7 +362,7 @@
             <!-- Temperature List (Left Side) -->
             <div class="col-4">
                 <div class="temperature-list" v-if="!loading && !error">
-                    <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk" @click="goToDeviceDetail(location.location)">
+                    <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk || location.location" @click="goToDeviceDetail(location.location)">
                         <div class="temp-location">
                             <i :class="getLocationIcon(location.location)"></i>
                             [[ location.location ]]
@@ -375,12 +375,15 @@
                                 <i class="fas fa-tint me-1"></i>[[ location.humidity ]]%
                             </div>
                         </div>
+                        <div class="temp-updated" v-if="location.device_count">
+                            <i class="fas fa-microchip me-1"></i>[[ location.device_count ]] device<span v-if="location.device_count !== 1">s</span>
+                        </div>
                         <div class="temp-updated">
                             <i class="fas fa-clock me-1"></i>[[ formatTimestamp(location.timestamp) ]]
                         </div>
                     </div>
                 </div>
-                
+
                 <!-- Loading State -->
                 <div v-if="loading" class="temperature-list d-flex justify-content-center align-items-center">
                     <div class="text-center">
