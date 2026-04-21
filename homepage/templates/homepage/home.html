@@ -364,7 +364,7 @@
                 <div class="temperature-list" v-if="!loading && !error">
                     <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk || location.location" @click="goToDeviceDetail(location.location)">
                         <div class="temp-location">
-                            <i :class="getLocationIcon(location.location)"></i>
+                            <i :class="`fas fa-${location.icon}`"></i>
                             [[ location.location ]]
                         </div>
                         <div class="temp-values">
@@ -483,26 +483,6 @@
                     console.log('hasHumidityData computed:', result, 'historicalData:', historicalData.value);
                     return result;
                 });
-
-                const getLocationIcon = (location) => {
-                    const icons = {
-                        'Living Room': 'fas fa-couch',
-                        'Bedroom': 'fas fa-bed',
-                        'Office': 'fas fa-briefcase',
-                        'Outdoor': 'fas fa-tree'
-                    };
-                    return icons[location] || 'fas fa-map-marker-alt';
-                };
-
-                const getCardClass = (location) => {
-                    const classes = {
-                        'Living Room': 'border-primary',
-                        'Bedroom': 'border-success',
-                        'Office': 'border-warning',
-                        'Outdoor': 'border-info'
-                    };
-                    return classes[location] || 'border-secondary';
-                };
 
                 const getDeviceDetailUrl = (location) => {
                     const deviceName = location.toLowerCase().replace(/\s+/g, '-');
@@ -1088,8 +1068,6 @@
                     ruuviStatus,
                     refreshData,
                     changeTimeRange,
-                    getLocationIcon,
-                    getCardClass,
                     getDeviceDetailUrl,
                     goToDeviceDetail,
                     getDaemonStatusTone,

@@ -511,20 +511,11 @@
                 ]
             },
             options: {
-                responsive: true,
-                maintainAspectRatio: false,
                 interaction: {
                     mode: 'index',
                     intersect: false,
                 },
                 scales: {
-                    x: {
-                        display: true,
-                        title: {
-                            display: true,
-                            text: 'Time (Last 24 Hours)'
-                        }
-                    },
                     y: {
                         type: 'linear',
                         display: true,
@@ -546,55 +537,40 @@
                             drawOnChartArea: false,
                         },
                     }
-                },
-                plugins: {
-                    title: {
-                        display: true,
-                        text: 'Hourly Temperature and Humidity Trends'
-                    }
                 }
             }
-        });
+            });
 
             // Create daily chart
             new Chart(dailyCtx, {
-                type: 'line',
+                type: 'bar',
                 data: {
                     labels: filteredDailyData.map(d => d.date),
                     datasets: [
                         {
-                            label: 'Daily Avg Temperature (°C)',
+                            label: 'Avg Temperature (°C)',
                             data: filteredDailyData.map(d => d.avg_temp),
+                            backgroundColor: 'rgba(231, 76, 60, 0.7)',
                             borderColor: '#e74c3c',
-                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
-                            tension: 0.4,
+                            borderWidth: 1,
                             yAxisID: 'y'
                         },
                         {
-                            label: 'Daily Avg Humidity (%)',
+                            label: 'Avg Humidity (%)',
                             data: filteredDailyData.map(d => d.avg_humidity),
+                            backgroundColor: 'rgba(52, 152, 219, 0.7)',
                             borderColor: '#3498db',
-                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
-                            tension: 0.4,
+                            borderWidth: 1,
                             yAxisID: 'y1'
                         }
                     ]
                 },
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
                     interaction: {
                         mode: 'index',
                         intersect: false,
                     },
                     scales: {
-                        x: {
-                            display: true,
-                            title: {
-                                display: true,
-                                text: 'Date (Last 7 Days)'
-                            }
-                        },
                         y: {
                             type: 'linear',
                             display: true,
@@ -616,73 +592,64 @@
                                 drawOnChartArea: false,
                             },
                         }
-                    },
-                    plugins: {
-                        title: {
-                            display: true,
-                            text: 'Daily Temperature and Humidity Averages'
-                        }
                     }
                 }
             });
 
             // Create monthly chart
             new Chart(monthlyCtx, {
-                type: 'bar',
+                type: 'line',
                 data: {
                     labels: filteredMonthlyData.map(d => d.month),
                     datasets: [
                         {
-                            label: 'Monthly Avg Temperature (°C)',
+                            label: 'Avg Temperature (°C)',
                             data: filteredMonthlyData.map(d => d.avg_temp),
-                            backgroundColor: '#e74c3c',
+                            borderColor: '#f39c12',
+                            backgroundColor: 'rgba(243, 156, 18, 0.1)',
+                            tension: 0.4,
+                            yAxisID: 'y'
                         },
                         {
-                            label: 'Monthly Avg Humidity (%)',
+                            label: 'Avg Humidity (%)',
                             data: filteredMonthlyData.map(d => d.avg_humidity),
-                            backgroundColor: '#3498db',
+                            borderColor: '#16a085',
+                            backgroundColor: 'rgba(22, 160, 133, 0.1)',
+                            tension: 0.4,
+                            yAxisID: 'y1'
                         }
                     ]
                 },
                 options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
                     scales: {
-                        x: {
-                            display: true,
-                            title: {
-                                display: true,
-                                text: 'Month'
-                            }
-                        },
                         y: {
+                            type: 'linear',
                             display: true,
+                            position: 'left',
                             title: {
                                 display: true,
                                 text: 'Temperature (°C)'
                             }
                         },
                         y1: {
+                            type: 'linear',
                             display: true,
+                            position: 'right',
                             title: {
                                 display: true,
                                 text: 'Humidity (%)'
-                            }
-                        }
-                    },
-                    plugins: {
-                        title: {
-                            display: true,
-                            text: 'Monthly Temperature and Humidity Averages'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            },
                         }
                     }
                 }
             });
-
-            // Auto-refresh every 5 minutes
-            setTimeout(() => {
-                location.reload();
-            }, 300000);
         });
     </script>
 </body>

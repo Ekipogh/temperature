@@ -241,4 +241,4 @@ def location_detail(request, location_name):
         "monthly_data_json": json.dumps(monthly_data),
     }
 
-    return render(request, "device/device.html", context)
+    return render(request, "location/location.html", context)

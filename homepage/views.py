@@ -31,7 +31,9 @@ def get_latest_temperatures(locations):
         latest_timestamp = None
 
         for device in devices:
-            latest = Temperature.objects.filter(device=device).order_by("-timestamp").first()
+            latest = (
+                Temperature.objects.filter(device=device).order_by("-timestamp").first()
+            )
             if latest is None:
                 continue
 
@@ -56,9 +58,7 @@ def get_latest_temperatures(locations):
                 "location": location,
                 "location_name": location.name,
                 "location_slug": slugify(location.name),
-                "temperature": sum(
-                    reading.temperature for reading in latest_readings
-                )
+                "temperature": sum(reading.temperature for reading in latest_readings)
                 / len(latest_readings),
                 "humidity": (
                     sum(humidity_values) / len(humidity_values)
@@ -67,6 +67,7 @@ def get_latest_temperatures(locations):
                 ),
                 "count": len(latest_readings),
                 "timestamp": latest_timestamp,
+                "icon": location.icon if location.icon else "map-marker-alt",
             }
         )
 
@@ -85,13 +86,13 @@ def get_active_devices():
 def get_switchbot_devices():
     """Get active SwitchBot devices for temperature collection."""
     try:
-        return Device.objects.filter(
-            is_active=True,
-            device_type="switchbot",
-        ).exclude(
-            mac_address__isnull=True
-        ).exclude(
-            mac_address=""
+        return (
+            Device.objects.filter(
+                is_active=True,
+                device_type="switchbot",
+            )
+            .exclude(mac_address__isnull=True)
+            .exclude(mac_address="")
         )
     except Exception as e:
         print(f"Error fetching SwitchBot devices: {e}")
@@ -341,6 +342,7 @@ def temeperature_data(request):
             "temperature": latest["temperature"],
             "humidity": latest["humidity"],
             "device_count": latest["count"],
+            "icon": latest["icon"],
         }
         for latest in get_latest_temperatures(locations)
     ]
@@ -349,23 +351,25 @@ def temeperature_data(request):
 
 
 def historical_data(request):
-    """Get historical temperature data for the last 24 hours"""
+    """Get historical temperature data grouped by device."""
     hours = int(request.GET.get("hours", 24))
     since = timezone.now() - timedelta(hours=hours)
 
-    readings = Temperature.objects.filter(timestamp__gte=since)
+    readings = Temperature.objects.filter(timestamp__gte=since).select_related(
+        "device", "device__location"
+    )
     locations = Location.objects.all().order_by("name")
     if locations.exists():
         readings = readings.filter(device__location__in=locations)
-    readings = readings.order_by("timestamp")
+    readings = readings.order_by("device__name", "device__location__name", "timestamp")
 
-    # Group data by location
-    data_by_location = {}
+    data_by_device = {}
     for reading in readings:
-        if reading.location.name not in data_by_location:
-            data_by_location[reading.location.name] = []
+        series_name = reading.device.name
+        if series_name not in data_by_device:
+            data_by_device[series_name] = []
 
-        data_by_location[reading.location.name].append(
+        data_by_device[series_name].append(
             {
                 "timestamp": reading.timestamp.isoformat(),
                 "temperature": reading.temperature,
@@ -373,7 +377,7 @@ def historical_data(request):
             }
         )
 
-    return JsonResponse(data_by_location, safe=False)
+    return JsonResponse(data_by_device, safe=False)
 
 
 def daemon_status(request):

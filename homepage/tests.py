@@ -443,10 +443,15 @@ class TemperatureViewTests(TestCase):
         data = json.loads(response.content)
         self.assertIsInstance(data, dict)
 
-        expected_locations = ["Atrium", "Server Room", "Workshop", "Patio"]
-        for location in expected_locations:
-            self.assertIn(location, data)
-            self.assertIsInstance(data[location], list)
+        expected_devices = [
+            "Atrium Sensor",
+            "Server Room Sensor",
+            "Workshop Sensor",
+            "Patio Sensor",
+        ]
+        for device_name in expected_devices:
+            self.assertIn(device_name, data)
+            self.assertIsInstance(data[device_name], list)
 
     def test_historical_data_api_custom_hours(self):
         """Test historical data API with custom time range."""
@@ -874,5 +879,7 @@ class TemperatureIntegrationTests(TestCase):
         historical_response = self.client.get(reverse("historical_data"))
         historical_data = json.loads(historical_response.content)
 
-        self.assertIn(location, historical_data)
-        self.assertEqual(len(historical_data[location]), 4)
+        self.assertIn(first_device.name, historical_data)
+        self.assertIn(second_device.name, historical_data)
+        self.assertEqual(len(historical_data[first_device.name]), 2)
+        self.assertEqual(len(historical_data[second_device.name]), 2)
