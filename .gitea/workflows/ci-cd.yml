@@ -75,7 +75,7 @@ jobs:
 
       - name: Run pytest with coverage
         run: |
-          pytest --cov=homepage --cov=scripts --cov-report=xml --cov-report=term-missing
+          pytest --cov=homepage --cov=scripts --cov=temperature --cov=location --cov-report=xml --cov-report=term-missing
 
       - name: Upload coverage to Codecov (if available)
         uses: codecov/codecov-action@v3
@@ -144,19 +144,19 @@ jobs:
 
       - name: Run flake8
         run: |
-          flake8 homepage/ scripts/ temperature/ --max-line-length=88 --exclude=migrations
+          flake8 homepage/ scripts/ temperature/ location/ --max-line-length=88 --exclude=migrations
 
       - name: Check code formatting with black
         run: |
-          black --check homepage/ scripts/ temperature/ --exclude=tests/*
+          black --check homepage/ scripts/ temperature/ location/ --exclude=tests/*
 
       - name: Check import sorting with isort
         run: |
-          isort --check-only homepage/ scripts/ temperature/ --skip=tests/*
+          isort --check-only homepage/ scripts/ temperature/ location/ --skip=tests/*
 
       - name: Run type checking with mypy
         run: |
-          mypy homepage/ scripts/ temperature/ --ignore-missing-imports || true
+          mypy homepage/ scripts/ temperature/ location/ --ignore-missing-imports || true
 
   deploy-staging:
     runs-on: [self-hosted, windows]

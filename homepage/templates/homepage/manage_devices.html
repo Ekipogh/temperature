@@ -341,10 +341,6 @@
                 <h2>Add New Device</h2>
                 <form method="post">
                     {% csrf_token %}
-                    <!-- Debug: CSRF token value -->
-                    {% comment %}
-                    Debug info: {{ csrf_token }}
-                    {% endcomment %}
                     <input type="hidden" name="action" value="add">
 
                     <div class="form-grid">
@@ -366,8 +362,12 @@
 
                         <div class="form-group">
                             <label for="location">Location *</label>
-                            <input type="text" id="location" name="location" required
-                                   placeholder="e.g., Living Room">
+                            <select id="location" name="location" required>
+                                <option value="">Select location</option>
+                                {% for location in locations %}
+                                    <option value="{{ location.name }}">{{ location.name }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
 
                         <div class="form-group">
@@ -406,7 +406,7 @@
                                             {{ device.get_device_type_display }}
                                         </span>
                                     </td>
-                                    <td>{{ device.location }}</td>
+                                    <td>{{ device.location.name }}</td>
                                     <td>
                                         {% if device.mac_address %}
                                             <code>{{ device.mac_address }}</code>
@@ -421,7 +421,7 @@
                                     </td>
                                     <td>
                                         <div class="actions">
-                                            <button type="button" class="btn btn-secondary btn-sm" 
+                                            <button type="button" class="btn btn-secondary btn-sm"
                                                     onclick="toggleEditForm('{{ device.id }}')">Edit</button>
 
                                             <form method="post" style="display: inline;">
@@ -459,7 +459,7 @@
                                 <div class="form-grid">
                                     <div class="form-group">
                                         <label for="edit_name_{{ device.id }}">Device Name *</label>
-                                        <input type="text" id="edit_name_{{ device.id }}" name="name" 
+                                        <input type="text" id="edit_name_{{ device.id }}" name="name"
                                                value="{{ device.name }}" required
                                                placeholder="e.g., Living Room Sensor">
                                     </div>
@@ -477,14 +477,18 @@
 
                                     <div class="form-group">
                                         <label for="edit_location_{{ device.id }}">Location *</label>
-                                        <input type="text" id="edit_location_{{ device.id }}" name="location" 
-                                               value="{{ device.location }}" required
-                                               placeholder="e.g., Living Room">
+                                        <select id="edit_location_{{ device.id }}" name="location" required>
+                                            {% for location in locations %}
+                                                <option value="{{ location.name }}" {% if device.location.name == location.name %}selected{% endif %}>
+                                                    {{ location.name }}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
                                     </div>
 
                                     <div class="form-group">
                                         <label for="edit_mac_address_{{ device.id }}">Device Identifier</label>
-                                        <input type="text" id="edit_mac_address_{{ device.id }}" name="mac_address" 
+                                        <input type="text" id="edit_mac_address_{{ device.id }}" name="mac_address"
                                                value="{{ device.mac_address|default:'' }}"
                                                placeholder="AA:BB:CC:DD:EE:FF (required for SwitchBot, Govee, and Ruuvi)">
                                     </div>
@@ -492,7 +496,7 @@
 
                                 <div class="form-actions">
                                     <button type="submit" class="btn btn-primary">Save Changes</button>
-                                    <button type="button" class="btn btn-secondary" 
+                                    <button type="button" class="btn btn-secondary"
                                             onclick="toggleEditForm('{{ device.id }}')">Cancel</button>
                                 </div>
                             </form>

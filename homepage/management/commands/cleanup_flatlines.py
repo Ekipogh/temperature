@@ -4,6 +4,7 @@ from typing import Dict, Iterable, List, Optional
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -96,16 +97,18 @@ class Command(BaseCommand):
         if since_dt and until_dt and since_dt > until_dt:
             raise CommandError("--since must be earlier than or equal to --until")
 
-        queryset = Temperature.objects.order_by("location", "timestamp", "id")
+        queryset = Temperature.objects.annotate(
+            location_name=F("device__location__name")
+        ).order_by("location_name", "timestamp", "id")
         if locations:
-            queryset = queryset.filter(location__in=locations)
+            queryset = queryset.filter(location_name__in=locations)
         if since_dt:
             queryset = queryset.filter(timestamp__gte=since_dt)
         if until_dt:
             queryset = queryset.filter(timestamp__lte=until_dt)
 
         records = queryset.values(
-            "id", "location", "timestamp", "temperature", "humidity"
+            "id", "location_name", "timestamp", "temperature", "humidity"
         ).iterator(chunk_size=2000)
 
         runs = self._find_flatline_runs(
@@ -212,7 +215,7 @@ class Command(BaseCommand):
         current_location: Optional[str] = None
 
         for record in records:
-            record_location = record["location"]
+            record_location = record["location_name"]
 
             if current_location != record_location:
                 self._finalize_run(
@@ -262,7 +265,7 @@ class Command(BaseCommand):
 
         runs.append(
             FlatlineRun(
-                location=run_records[0]["location"],
+                location=run_records[0]["location_name"],
                 start_timestamp=run_records[0]["timestamp"],
                 end_timestamp=run_records[-1]["timestamp"],
                 count=len(run_records),

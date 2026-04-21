@@ -362,9 +362,9 @@
             <!-- Temperature List (Left Side) -->
             <div class="col-4">
                 <div class="temperature-list" v-if="!loading && !error">
-                    <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk" @click="goToDeviceDetail(location.location)">
+                    <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk || location.location" @click="goToDeviceDetail(location)">
                         <div class="temp-location">
-                            <i :class="getLocationIcon(location.location)"></i>
+                            <i :class="`fas fa-${location.icon}`"></i>
                             [[ location.location ]]
                         </div>
                         <div class="temp-values">
@@ -375,12 +375,15 @@
                                 <i class="fas fa-tint me-1"></i>[[ location.humidity ]]%
                             </div>
                         </div>
+                        <div class="temp-updated" v-if="location.device_count">
+                            <i class="fas fa-microchip me-1"></i>[[ location.device_count ]] device<span v-if="location.device_count !== 1">s</span>
+                        </div>
                         <div class="temp-updated">
                             <i class="fas fa-clock me-1"></i>[[ formatTimestamp(location.timestamp) ]]
                         </div>
                     </div>
                 </div>
-                
+
                 <!-- Loading State -->
                 <div v-if="loading" class="temperature-list d-flex justify-content-center align-items-center">
                     <div class="text-center">
@@ -481,29 +484,14 @@
                     return result;
                 });
 
-                const getLocationIcon = (location) => {
-                    const icons = {
-                        'Living Room': 'fas fa-couch',
-                        'Bedroom': 'fas fa-bed',
-                        'Office': 'fas fa-briefcase',
-                        'Outdoor': 'fas fa-tree'
-                    };
-                    return icons[location] || 'fas fa-map-marker-alt';
-                };
-
-                const getCardClass = (location) => {
-                    const classes = {
-                        'Living Room': 'border-primary',
-                        'Bedroom': 'border-success',
-                        'Office': 'border-warning',
-                        'Outdoor': 'border-info'
-                    };
-                    return classes[location] || 'border-secondary';
-                };
-
                 const getDeviceDetailUrl = (location) => {
-                    const deviceName = location.toLowerCase().replace(/\s+/g, '-');
-                    return `/device/${deviceName}/`;
+                    if (location.location_detail_path) {
+                        return location.location_detail_path;
+                    }
+
+                    const locationId = location.pk;
+                    const slug = location.location_slug || location.location.toLowerCase().replace(/\s+/g, '-');
+                    return `/location/${locationId}/${slug}/`;
                 };
 
                 const goToDeviceDetail = (location) => {
@@ -1085,8 +1073,6 @@
                     ruuviStatus,
                     refreshData,
                     changeTimeRange,
-                    getLocationIcon,
-                    getCardClass,
                     getDeviceDetailUrl,
                     goToDeviceDetail,
                     getDaemonStatusTone,
