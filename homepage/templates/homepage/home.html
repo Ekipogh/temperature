@@ -360,7 +360,7 @@
         <!-- Main Content -->
         <div class="row content-row">
             <!-- Temperature List (Left Side) -->
-            <div class="col-4">
+            <div class="col-2">
                 <div class="temperature-list" v-if="!loading && !error">
                     <div class="temperature-item" v-for="location in currentTemperatures" :key="location.pk || location.location" @click="goToDeviceDetail(location)">
                         <div class="temp-location">
@@ -405,7 +405,7 @@
             </div>
 
             <!-- Charts (Right Side) -->
-            <div class="col-8">
+            <div class="col-10">
                 <div class="charts-wrapper" v-if="!loading && !error">
                     <!-- Temperature Chart -->
                     <div class="chart-container" style="flex: 1; max-height: calc(50% - 4px);">
