@@ -2,6 +2,7 @@ import json
 from datetime import timedelta
 
 from django.db import models
+from django.db.models.functions import ExtractMonth, ExtractYear
 from django.http import Http404
 from django.shortcuts import render
 from django.utils import timezone
@@ -183,46 +184,52 @@ def location_detail(request, location_id, location_slug):
     # Get first and last reading dates
     first_reading = location_readings.order_by("timestamp").first()
 
-    # Monthly data
+    # Monthly data by calendar year for January-December comparison charts.
     monthly_data = []
-    for i in range(12):
-        month_start = (now - timedelta(days=i * 30)).replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
+    monthly_averages = (
+        location_readings.annotate(
+            year=ExtractYear("timestamp"),
+            month_number=ExtractMonth("timestamp"),
         )
-        next_month = (month_start + timedelta(days=32)).replace(day=1)
-        month_end = next_month
-
-        month_avg = location_readings.filter(
-            timestamp__gte=month_start, timestamp__lt=month_end
-        ).aggregate(
+        .values("year", "month_number")
+        .annotate(
             avg_temp=models.Avg("temperature"),
             avg_humidity=models.Avg("humidity"),
             min_temp=models.Min("temperature"),
             max_temp=models.Max("temperature"),
             count=models.Count("id"),
         )
+        .order_by("year", "month_number")
+    )
 
+    for month_avg in monthly_averages:
         monthly_data.append(
             {
-                "month": month_start.strftime("%B %Y"),
+                "year": month_avg["year"],
+                "month_number": month_avg["month_number"],
                 "avg_temp": (
-                    round(month_avg["avg_temp"], 1) if month_avg["avg_temp"] else None
+                    round(month_avg["avg_temp"], 1)
+                    if month_avg["avg_temp"] is not None
+                    else None
                 ),
                 "avg_humidity": (
                     round(month_avg["avg_humidity"], 1)
-                    if month_avg["avg_humidity"]
+                    if month_avg["avg_humidity"] is not None
                     else None
                 ),
                 "min_temp": (
-                    round(month_avg["min_temp"], 1) if month_avg["min_temp"] else None
+                    round(month_avg["min_temp"], 1)
+                    if month_avg["min_temp"] is not None
+                    else None
                 ),
                 "max_temp": (
-                    round(month_avg["max_temp"], 1) if month_avg["max_temp"] else None
+                    round(month_avg["max_temp"], 1)
+                    if month_avg["max_temp"] is not None
+                    else None
                 ),
                 "count": month_avg["count"],
             }
         )
-    monthly_data.reverse()
 
     context = {
         "location_name": location.name,
