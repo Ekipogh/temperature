@@ -29,7 +29,7 @@ safety
 # Govee Service dependencies
 bleak
 
-Authlib>=1.6.6  # Security: CVE-2025-68158
+Authlib>=1.6.11  # Security: CVE-2026-41425
 
 # Security updates for transitive dependencies
 urllib3>=2.6.0
