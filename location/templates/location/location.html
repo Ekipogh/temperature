@@ -349,10 +349,25 @@
                 <div class="card stat-card">
                     <div class="card-body">
                         <h5 class="card-title mb-3">
-                            <i class="fas fa-calendar-alt me-2"></i>Monthly Averages
+                            <i class="fas fa-calendar-alt me-2"></i>Monthly Temperature Averages
                         </h5>
                         <div class="chart-container">
-                            <canvas id="monthlyChart"></canvas>
+                            <canvas id="monthlyTemperatureChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card stat-card">
+                    <div class="card-body">
+                        <h5 class="card-title mb-3">
+                            <i class="fas fa-calendar-alt me-2"></i>Monthly Humidity Averages
+                        </h5>
+                        <div class="chart-container">
+                            <canvas id="monthlyHumidityChart"></canvas>
                         </div>
                     </div>
                 </div>
@@ -484,7 +499,8 @@
             // Get canvas contexts
             const hourlyCtx = document.getElementById('hourlyChart').getContext('2d');
             const dailyCtx = document.getElementById('dailyChart').getContext('2d');
-            const monthlyCtx = document.getElementById('monthlyChart').getContext('2d');
+            const monthlyTemperatureCtx = document.getElementById('monthlyTemperatureChart').getContext('2d');
+            const monthlyHumidityCtx = document.getElementById('monthlyHumidityChart').getContext('2d');
 
             // Create hourly chart
             new Chart(hourlyCtx, {
@@ -596,59 +612,95 @@
                 }
             });
 
-            // Create monthly chart
-            new Chart(monthlyCtx, {
-                type: 'line',
-                data: {
-                    labels: filteredMonthlyData.map(d => d.month),
-                    datasets: [
-                        {
-                            label: 'Avg Temperature (°C)',
-                            data: filteredMonthlyData.map(d => d.avg_temp),
-                            borderColor: '#f39c12',
-                            backgroundColor: 'rgba(243, 156, 18, 0.1)',
+            const monthLabels = [
+                'January',
+                'February',
+                'March',
+                'April',
+                'May',
+                'June',
+                'July',
+                'August',
+                'September',
+                'October',
+                'November',
+                'December'
+            ];
+            const yearColors = [
+                '#e74c3c',
+                '#3498db',
+                '#2ecc71',
+                '#f39c12',
+                '#9b59b6',
+                '#16a085',
+                '#34495e',
+                '#d35400'
+            ];
+            const monthlyYears = [...new Set(filteredMonthlyData.map(d => d.year))].sort((a, b) => a - b);
+
+            const buildMonthlyDatasets = (metricKey) => {
+                return monthlyYears
+                    .map((year, index) => {
+                        const yearData = filteredMonthlyData.filter(d => d.year === year);
+                        const monthValues = monthLabels.map((_, monthIndex) => {
+                            const monthData = yearData.find(d => d.month_number === monthIndex + 1);
+                            return monthData ? monthData[metricKey] : null;
+                        });
+
+                        const color = yearColors[index % yearColors.length];
+                        return {
+                            label: String(year),
+                            data: monthValues,
+                            borderColor: color,
+                            backgroundColor: `${color}1f`,
                             tension: 0.4,
-                            yAxisID: 'y'
-                        },
-                        {
-                            label: 'Avg Humidity (%)',
-                            data: filteredMonthlyData.map(d => d.avg_humidity),
-                            borderColor: '#16a085',
-                            backgroundColor: 'rgba(22, 160, 133, 0.1)',
-                            tension: 0.4,
-                            yAxisID: 'y1'
-                        }
-                    ]
+                            spanGaps: true
+                        };
+                    })
+                    .filter(dataset => dataset.data.some(value => value !== null));
+            };
+
+            const monthlyChartOptions = (axisTitle) => ({
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
                 },
-                options: {
-                    interaction: {
-                        mode: 'index',
-                        intersect: false,
+                scales: {
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Month'
+                        }
                     },
-                    scales: {
-                        y: {
-                            type: 'linear',
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        title: {
                             display: true,
-                            position: 'left',
-                            title: {
-                                display: true,
-                                text: 'Temperature (°C)'
-                            }
-                        },
-                        y1: {
-                            type: 'linear',
-                            display: true,
-                            position: 'right',
-                            title: {
-                                display: true,
-                                text: 'Humidity (%)'
-                            },
-                            grid: {
-                                drawOnChartArea: false,
-                            },
+                            text: axisTitle
                         }
                     }
                 }
+            });
+
+            // Create monthly temperature chart
+            new Chart(monthlyTemperatureCtx, {
+                type: 'line',
+                data: {
+                    labels: monthLabels,
+                    datasets: buildMonthlyDatasets('avg_temp')
+                },
+                options: monthlyChartOptions('Temperature (°C)')
+            });
+
+            // Create monthly humidity chart
+            new Chart(monthlyHumidityCtx, {
+                type: 'line',
+                data: {
+                    labels: monthLabels,
+                    datasets: buildMonthlyDatasets('avg_humidity')
+                },
+                options: monthlyChartOptions('Humidity (%)')
             });
         });
     </script>
