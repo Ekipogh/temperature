@@ -1,5 +1,5 @@
 # Core Django and web framework
-Django>=5.2.12,<6.0  # Stay on secure 5.2 line
+Django>=5.2.13,<6.0
 sqlparse>=0.5.4  # Security: CVE fix
 
 # WSGI server for production
