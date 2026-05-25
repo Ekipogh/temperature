@@ -417,28 +417,48 @@
                     <div class="chart-container" style="flex: 1; max-height: calc(50% - 4px);">
                         <div class="chart-header">
                             <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Temperature History</h6>
-                            <div class="btn-group btn-group-sm" role="group">
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-primary btn-sm"
-                                    :class="{'active': selectedTimeRange === 6}"
-                                    @click="changeTimeRange(6)">
-                                    6H
-                                </button>
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-primary btn-sm"
-                                    :class="{'active': selectedTimeRange === 24}"
-                                    @click="changeTimeRange(24)">
-                                    24H
-                                </button>
-                                <button
-                                    type="button"
-                                    class="btn btn-outline-primary btn-sm"
-                                    :class="{'active': selectedTimeRange === 168}"
-                                    @click="changeTimeRange(168)">
-                                    7D
-                                </button>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Legend visibility">
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-secondary btn-sm"
+                                        @click="selectAllLegendDatasets"
+                                        title="Select all legend items"
+                                        aria-label="Select all legend items">
+                                        <i class="fas fa-check-double"></i>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-secondary btn-sm"
+                                        @click="deselectAllLegendDatasets"
+                                        title="Deselect all legend items"
+                                        aria-label="Deselect all legend items">
+                                        <i class="fas fa-minus-circle"></i>
+                                    </button>
+                                </div>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary btn-sm"
+                                        :class="{'active': selectedTimeRange === 6}"
+                                        @click="changeTimeRange(6)">
+                                        6H
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary btn-sm"
+                                        :class="{'active': selectedTimeRange === 24}"
+                                        @click="changeTimeRange(24)">
+                                        24H
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-outline-primary btn-sm"
+                                        :class="{'active': selectedTimeRange === 168}"
+                                        @click="changeTimeRange(168)">
+                                        7D
+                                    </button>
+                                </div>
                             </div>
                         </div>
                         <div class="chart-content">
@@ -741,6 +761,31 @@
                         temperatureChart = new Chart(ctx, config);
                         console.log('Temperature chart created successfully');
                     }, 50); // Small delay to ensure DOM is ready
+                };
+
+                const setChartDatasetsHidden = (chart, hidden) => {
+                    if (!chart) {
+                        return;
+                    }
+
+                    chart.data.datasets.forEach((dataset, index) => {
+                        const meta = chart.getDatasetMeta(index);
+                        meta.hidden = hidden;
+                    });
+                    chart.update();
+                };
+
+                const setAllLegendDatasetsHidden = (hidden) => {
+                    setChartDatasetsHidden(temperatureChart, hidden);
+                    setChartDatasetsHidden(humidityChart, hidden);
+                };
+
+                const selectAllLegendDatasets = () => {
+                    setAllLegendDatasetsHidden(false);
+                };
+
+                const deselectAllLegendDatasets = () => {
+                    setAllLegendDatasetsHidden(true);
                 };
 
                 const createHumidityChart = () => {
@@ -1089,6 +1134,8 @@
                     ruuviStatus,
                     refreshData,
                     changeTimeRange,
+                    selectAllLegendDatasets,
+                    deselectAllLegendDatasets,
                     getDeviceDetailUrl,
                     goToDeviceDetail,
                     getDaemonStatusTone,
