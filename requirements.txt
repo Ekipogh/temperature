@@ -10,7 +10,7 @@ whitenoise>=6.9.0
 python-switchbot
 
 # Environment variable management
-python-dotenv
+python-dotenv>=1.2.2 # Fix for CVE-2026-28684
 
 # Testing dependencies (for development)
 pytest>=9.0.3
