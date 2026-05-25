@@ -437,27 +437,14 @@
                                     </button>
                                 </div>
                                 <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
-                                    <button
-                                        type="button"
-                                        class="btn btn-outline-primary btn-sm"
-                                        :class="{'active': selectedTimeRange === 6}"
-                                        @click="changeTimeRange(6)">
-                                        6H
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn btn-outline-primary btn-sm"
-                                        :class="{'active': selectedTimeRange === 24}"
-                                        @click="changeTimeRange(24)">
-                                        24H
-                                    </button>
-                                    <button
-                                        type="button"
-                                        class="btn btn-outline-primary btn-sm"
-                                        :class="{'active': selectedTimeRange === 168}"
-                                        @click="changeTimeRange(168)">
-                                        7D
-                                    </button>
+                                    <select class="form-select form-select-sm" v-model="selectedTimeRange" @change="changeTimeRange(selectedTimeRange)" title="Select time range for historical data">
+                                        <option value="1">Last 1 hour</option>
+                                        <option value="6">Last 6 hours</option>
+                                        <option value="12">Last 12 hours</option>
+                                        <option value="24">Last 24 hours</option>
+                                        <option value="72">Last 3 days</option>
+                                        <option value="168">Last week</option>
+                                    </select>
                                 </div>
                             </div>
                         </div>
