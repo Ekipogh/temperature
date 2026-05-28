@@ -23,7 +23,10 @@ class DeviceAdmin(admin.ModelAdmin):
     ordering = ("location", "name")
 
     fieldsets = (
-        ("Basic Info", {"fields": ("name", "location", "device_type", "is_active", "colour")}),
+        (
+            "Basic Info",
+            {"fields": ("name", "location", "device_type", "is_active", "colour")},
+        ),
         ("Hardware", {"fields": ("mac_address",)}),
         ("Timestamps", {"fields": ("created_at",), "classes": ("collapse",)}),
     )
