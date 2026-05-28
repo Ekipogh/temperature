@@ -477,6 +477,7 @@
             setup() {
                 const currentTemperatures = ref([]);
                 const historicalData = ref({});
+                const colorCache = ref({});
                 const loading = ref(false);
                 const error = ref(null);
                 const selectedTimeRange = ref(24);
@@ -659,15 +660,15 @@
                         }
 
                         const datasets = Object.entries(historicalData.value).map(([location, data], index) => {
-                            const colors = ['#ff6384', '#36a2eb', '#ffce56', '#4bc0c0', '#9966ff'];
+                            const color = colorCache.value[location] || `hsl(${(index * 60) % 360}, 70%, 50%)`;
                             return {
                                 label: location,
                                 data: data.map(entry => ({
                                     x: new Date(entry.timestamp),
                                     y: entry.temperature
                                 })),
-                                borderColor: colors[index % colors.length],
-                                backgroundColor: colors[index % colors.length] + '20',
+                                borderColor: color,
+                                backgroundColor: color,
                                 tension: 0.1,
                                 fill: false
                             };
@@ -940,6 +941,7 @@
                         await Promise.all([
                             fetchCurrentData(true), // Manual refresh - fetch from devices
                             fetchHistoricalData(),
+                            fetchColors(),
                             fetchDaemonStatus(),
                             fetchGoveeStatus(),
                             fetchRuuviStatus()
@@ -1108,6 +1110,18 @@
 
                     humidityChart.update();
                 };
+
+                const fetchColors = async () => {
+                    try {
+                        const response = await fetch('/api/device/colour/');
+                        if (!response.ok) throw new Error('Failed to fetch device colors');
+                        const data = await response.json();
+                        colorCache.value = data;
+                    } catch (err) {
+                        console.error('Error fetching device colors:', err);
+                        colorCache.value = {};
+                    }
+                }
 
                 return {
                     currentTemperatures,

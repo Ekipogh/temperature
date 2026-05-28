@@ -61,6 +61,13 @@ class Device(models.Model):
         default=True, help_text="Whether to monitor this device"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    
+    colour = models.CharField(
+        max_length=7,
+        blank=True,
+        null=True,
+        help_text="Optional hex color code for the device (e.g., '#FF5733')",
+    )
 
     class Meta:
         ordering = ["location", "name"]

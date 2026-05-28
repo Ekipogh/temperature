@@ -12,4 +12,5 @@ urlpatterns = [
     path("api/system/status/", views.system_status, name="system_status"),
     path("api/govee/status/", views.govee_status, name="govee_status"),
     path("api/ruuvi/status/", views.ruuvi_status, name="ruuvi_status"),
+    path("api/device/colours/", views.device_colours, name="device_colours"),
 ]

@@ -32,7 +32,8 @@ def get_latest_temperatures(locations):
 
         for device in devices:
             latest = (
-                Temperature.objects.filter(device=device).order_by("-timestamp").first()
+                Temperature.objects.filter(
+                    device=device).order_by("-timestamp").first()
             )
             if latest is None:
                 continue
@@ -105,7 +106,8 @@ def get_or_create_location(location_name: str):
     if not normalized_name:
         return None
 
-    existing_location = Location.objects.filter(name__iexact=normalized_name).first()
+    existing_location = Location.objects.filter(
+        name__iexact=normalized_name).first()
     if existing_location:
         return existing_location
 
@@ -116,7 +118,8 @@ def get_daemon_status():
     """Get the current status of the temperature daemon."""
     status_file = Path(
         os.getenv(
-            "DAEMON_STATUS_FILE", Path(__file__).parent.parent / "daemon_status.json"
+            "DAEMON_STATUS_FILE", Path(
+                __file__).parent.parent / "daemon_status.json"
         )
     )
 
@@ -151,7 +154,8 @@ def get_daemon_status():
         if api_connectivity is None:
             api_connectivity = connectivity.get("api_connectivity")
 
-        overall_connectivity = normalized_status.get("switchbot_overall_connectivity")
+        overall_connectivity = normalized_status.get(
+            "switchbot_overall_connectivity")
         if overall_connectivity is None:
             overall_connectivity = connectivity.get("overall_healthy")
 
@@ -209,7 +213,8 @@ def get_daemon_status():
                 status_data["error"] = f"No update for {int(time_diff)} seconds"
             else:
                 status_data["status"] = (
-                    "active" if status_data.get("running", False) else "stopped"
+                    "active" if status_data.get(
+                        "running", False) else "stopped"
                 )
         else:
             status_data["status"] = "unknown"
@@ -234,7 +239,8 @@ def get_daemon_status():
 
 def get_host_service_status(status_env_var: str, default_filename: str) -> dict:
     status_file = Path(
-        os.getenv(status_env_var, Path(__file__).parent.parent / default_filename)
+        os.getenv(status_env_var, Path(
+            __file__).parent.parent / default_filename)
     )
     if not status_file.exists():
         return {"status": "unknown", "last_update": None}
@@ -315,7 +321,8 @@ def basic(request):
         for latest in get_latest_temperatures(Location.objects.all().order_by("name"))
     ]
     return render(
-        request, "homepage/basic.html", {"temeperature_data": temeperature_data}
+        request, "homepage/basic.html", {
+            "temeperature_data": temeperature_data}
     )
 
 
@@ -363,15 +370,16 @@ def historical_data(request):
     locations = Location.objects.all().order_by("name")
     if locations.exists():
         readings = readings.filter(device__location__in=locations)
-    readings = readings.order_by("device__name", "device__location__name", "timestamp")
+    readings = readings.order_by(
+        "device__name", "device__location__name", "timestamp")
 
-    data_by_device = {}
+    readings_data = {}
     for reading in readings:
         series_name = reading.device.name
-        if series_name not in data_by_device:
-            data_by_device[series_name] = []
+        if series_name not in readings_data:
+            readings_data[series_name] = []
 
-        data_by_device[series_name].append(
+        readings_data[series_name].append(
             {
                 "timestamp": reading.timestamp.isoformat(),
                 "temperature": reading.temperature,
@@ -379,7 +387,15 @@ def historical_data(request):
             }
         )
 
-    return JsonResponse(data_by_device, safe=False)
+    return JsonResponse(readings_data, safe=False)
+
+
+def device_colours(request):
+    device_colours = Device.objects.filter(
+        is_active=True).values("name", "colour")
+    colour_mapping = {device["name"]: device["colour"]
+                      for device in device_colours}
+    return JsonResponse(colour_mapping, safe=False)
 
 
 def daemon_status(request):
@@ -450,7 +466,8 @@ def manage_devices(request):
             device_type = request.POST.get("device_type", "")
             mac_address = request.POST.get("mac_address", "").strip()
             location_name = request.POST.get("location", "").strip()
-            location = get_or_create_location(location_name) if location_name else None
+            location = get_or_create_location(
+                location_name) if location_name else None
 
             if name and device_type and location:
                 try:
@@ -519,7 +536,8 @@ def manage_devices(request):
                     mac_address = request.POST.get("mac_address", "").strip()
                     location_name = request.POST.get("location", "").strip()
                     location = (
-                        get_or_create_location(location_name) if location_name else None
+                        get_or_create_location(
+                            location_name) if location_name else None
                     )
 
                     if name and device_type and location:
