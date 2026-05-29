@@ -135,6 +135,27 @@
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
 
+        .colour-field .clr-field {
+            display: block;
+            width: 240px;
+            max-width: 100%;
+        }
+
+        .colour-field .clr-field input {
+            width: 100%;
+            padding-right: 46px;
+        }
+
+        .colour-field .clr-field button {
+            width: 28px;
+            height: 28px;
+            right: 7px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+        }
+
         .btn {
             padding: 10px 20px;
             border: none;
@@ -314,6 +335,8 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.css"/>
+    <script src="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.js"></script>
 </head>
 <body>
     <div class="container">
@@ -375,6 +398,11 @@
                             <input type="text" id="mac_address" name="mac_address"
                                    placeholder="AA:BB:CC:DD:EE:FF (required for SwitchBot, Govee, and Ruuvi)">
                         </div>
+                        <div class="form-group colour-field">
+                            <label for="colour">Display Colour</label>
+                            <input type="text" id="colour" name="colour" data-coloris
+                                   placeholder="Choose a colour for this device">
+                        </div>
                     </div>
 
                     <button type="submit" class="btn btn-primary">Add Device</button>
@@ -394,6 +422,7 @@
                                 <th>Location</th>
                                 <th>Identifier</th>
                                 <th>Status</th>
+                                <th>Colour</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -418,6 +447,13 @@
                                         <span class="status-badge {% if device.is_active %}status-active{% else %}status-inactive{% endif %}">
                                             {% if device.is_active %}Active{% else %}Inactive{% endif %}
                                         </span>
+                                    </td>
+                                    <td>
+                                        {% if device.colour %}
+                                            <div style="width: 20px; height: 20px; background-color: {{ device.colour }}; border-radius: 4px; border: 1px solid #ddd;"></div>
+                                        {% else %}
+                                            <em>Default</em>
+                                        {% endif %}
                                     </td>
                                     <td>
                                         <div class="actions">
@@ -491,6 +527,12 @@
                                         <input type="text" id="edit_mac_address_{{ device.id }}" name="mac_address"
                                                value="{{ device.mac_address|default:'' }}"
                                                placeholder="AA:BB:CC:DD:EE:FF (required for SwitchBot, Govee, and Ruuvi)">
+                                    </div>
+
+                                    <div class="form-group colour-field">
+                                        <label for="edit_colour_{{ device.id }}">Display Colour</label>
+                                        <input type="text" id="edit_colour_{{ device.id }}" name="colour"
+                                               value="{{ device.colour|default:'' }}" data-coloris>
                                     </div>
                                 </div>
 

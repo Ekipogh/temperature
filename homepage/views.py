@@ -457,6 +457,7 @@ def manage_devices(request):
             mac_address = request.POST.get("mac_address", "").strip()
             location_name = request.POST.get("location", "").strip()
             location = get_or_create_location(location_name) if location_name else None
+            colour = request.POST.get("colour", "").strip()
 
             if name and device_type and location:
                 try:
@@ -465,6 +466,7 @@ def manage_devices(request):
                         device_type=device_type,
                         mac_address=mac_address if mac_address else None,
                         location=location,
+                        colour=colour if colour else None,
                         is_active=True,
                     )
                     message = f"Device '{name}' added successfully!"
@@ -523,10 +525,12 @@ def manage_devices(request):
                     name = request.POST.get("name", "").strip()
                     device_type = request.POST.get("device_type", "")
                     mac_address = request.POST.get("mac_address", "").strip()
+                    colour = request.POST.get("colour", "").strip()
                     location_name = request.POST.get("location", "").strip()
                     location = (
                         get_or_create_location(location_name) if location_name else None
                     )
+                    colour = request.POST.get("colour", "").strip()
 
                     if name and device_type and location:
                         # Store the original name for the success message
@@ -536,7 +540,9 @@ def manage_devices(request):
                         device.name = name
                         device.device_type = device_type
                         device.mac_address = mac_address if mac_address else None
+                        device.colour = colour if colour else None
                         device.location = location
+                        device.colour = colour if colour else None
                         device.save()
 
                         message = f"Device '{original_name}' updated successfully!"
