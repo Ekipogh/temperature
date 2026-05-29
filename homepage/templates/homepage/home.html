@@ -970,7 +970,8 @@
                             fetchHistoricalData(),
                             fetchDaemonStatus(),
                             fetchGoveeStatus(),
-                            fetchRuuviStatus()
+                            fetchRuuviStatus(),
+                            fetchColors()
                         ]);
 
                         // Update charts with new data
@@ -1113,7 +1114,7 @@
 
                 const fetchColors = async () => {
                     try {
-                        const response = await fetch('/api/device/colour/');
+                        const response = await fetch('/api/device/colours/');
                         if (!response.ok) throw new Error('Failed to fetch device colors');
                         const data = await response.json();
                         colorCache.value = data;
