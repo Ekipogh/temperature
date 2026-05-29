@@ -568,9 +568,17 @@
             }
         }
 
+        function isColourPickerClick(target) {
+            return Boolean(target.closest('.clr-picker, .clr-field'));
+        }
+
         // Close edit forms when clicking outside
         document.addEventListener('click', function(event) {
-            if (!event.target.closest('.edit-form') && !event.target.closest('.btn-secondary')) {
+            if (
+                !event.target.closest('.edit-form') &&
+                !event.target.closest('.btn-secondary') &&
+                !isColourPickerClick(event.target)
+            ) {
                 const allForms = document.querySelectorAll('.edit-form');
                 allForms.forEach(form => {
                     form.classList.remove('active');
