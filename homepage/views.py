@@ -355,6 +355,10 @@ def temeperature_data(request):
 def historical_data(request):
     """Get historical temperature data grouped by device."""
     hours = int(request.GET.get("hours", 24))
+    offset_multiplier = int(request.GET.get("offset", 0))
+    if offset_multiplier < 0:
+        return JsonResponse({"error": "Negative offsets not supported. Can't look into the future :)"}, status=400)
+    hours += offset_multiplier * hours
     since = timezone.now() - timedelta(hours=hours)
 
     readings = Temperature.objects.filter(timestamp__gte=since).select_related(
