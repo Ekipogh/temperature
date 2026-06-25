@@ -1,0 +1,785 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Temperature Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌡️</text></svg>" />
+    <style>
+        :root {
+            color-scheme: light;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: #f6f7f9;
+            color: var(--bs-body-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        [data-bs-theme='dark'] body {
+            background: #111418;
+        }
+
+        .mobile-shell {
+            width: min(100%, 680px);
+            margin: 0 auto;
+            padding: 12px;
+            padding-bottom: 28px;
+        }
+
+        .mobile-header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            margin: -12px -12px 12px;
+            padding: 12px;
+            background: rgba(246, 247, 249, 0.94);
+            border-bottom: 1px solid var(--bs-border-color-translucent);
+            backdrop-filter: blur(14px);
+        }
+
+        [data-bs-theme='dark'] .mobile-header {
+            background: rgba(17, 20, 24, 0.94);
+        }
+
+        .mobile-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .mobile-title h1 {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .mobile-subtitle {
+            margin: 2px 0 0;
+            font-size: 0.82rem;
+            color: var(--bs-secondary-color);
+        }
+
+        .mobile-actions,
+        .status-row,
+        .chart-toolbar,
+        .chart-tabs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mobile-actions {
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            border: 1px solid var(--bs-border-color);
+            background: var(--bs-body-bg);
+            color: var(--bs-body-color);
+        }
+
+        .refresh-btn {
+            border-color: rgba(13, 110, 253, 0.45);
+            background: rgba(13, 110, 253, 0.1);
+            color: #0d6efd;
+        }
+
+        .status-row {
+            margin-top: 12px;
+            justify-content: space-between;
+        }
+
+        .status-stack {
+            display: flex;
+            gap: 8px;
+        }
+
+        .status-widget {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 34px;
+            padding: 6px 8px;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 8px;
+            background: var(--bs-body-bg);
+            text-decoration: none;
+        }
+
+        .status-widget-icon {
+            width: 16px;
+            height: 16px;
+            object-fit: contain;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex: 0 0 auto;
+        }
+
+        .status-dot-success { background: #198754; }
+        .status-dot-warning { background: #ffc107; }
+        .status-dot-danger { background: #dc3545; }
+
+        .desktop-link {
+            font-size: 0.82rem;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .section-title {
+            margin: 14px 2px 8px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--bs-secondary-color);
+            text-transform: uppercase;
+            letter-spacing: 0;
+        }
+
+        .reading-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .reading-card {
+            display: block;
+            padding: 14px;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 8px;
+            background: var(--bs-body-bg);
+            color: inherit;
+            text-decoration: none;
+            box-shadow: 0 2px 8px rgba(20, 24, 32, 0.05);
+        }
+
+        .reading-top,
+        .reading-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .reading-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            font-weight: 700;
+        }
+
+        .reading-name span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .reading-temp {
+            font-size: 2.2rem;
+            line-height: 1;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .reading-meta {
+            margin-top: 12px;
+            color: var(--bs-secondary-color);
+            font-size: 0.85rem;
+        }
+
+        .reading-meta-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .reading-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .chart-panel {
+            margin-top: 12px;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 8px;
+            background: var(--bs-body-bg);
+            overflow: hidden;
+        }
+
+        .chart-toolbar {
+            flex-wrap: wrap;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid var(--bs-border-color-translucent);
+        }
+
+        .chart-tabs {
+            padding: 10px;
+            border-bottom: 1px solid var(--bs-border-color-translucent);
+        }
+
+        .chart-tab {
+            flex: 1;
+            min-height: 36px;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 8px;
+            background: var(--bs-tertiary-bg);
+            color: var(--bs-body-color);
+            font-weight: 650;
+        }
+
+        .chart-tab.active {
+            border-color: #0d6efd;
+            background: rgba(13, 110, 253, 0.12);
+            color: #0d6efd;
+        }
+
+        .chart-frame {
+            position: relative;
+            height: 320px;
+            padding: 10px;
+        }
+
+        .chart-frame canvas {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .state-panel {
+            min-height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            border: 1px solid var(--bs-border-color);
+            border-radius: 8px;
+            background: var(--bs-body-bg);
+            text-align: center;
+        }
+
+        .text-temp-cold { color: #0d6efd; }
+        .text-temp-cool { color: #0aa2c0; }
+        .text-temp-normal { color: #198754; }
+        .text-temp-warm { color: #d89200; }
+        .text-temp-hot { color: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="mobile-shell" id="mobile-app">
+        <header class="mobile-header">
+            <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="mobile-title">
+                    <i class="fas fa-thermometer-half text-primary"></i>
+                    <div>
+                        <h1>Temperature Dashboard</h1>
+                        <p class="mobile-subtitle">Real-time monitoring</p>
+                    </div>
+                </div>
+                <div class="mobile-actions">
+                    <button type="button" class="icon-btn" title="Toggle theme" aria-label="Toggle theme" @click="switchTheme">
+                        <i class="fas fa-adjust"></i>
+                    </button>
+                    <button type="button" class="icon-btn refresh-btn" title="Refresh data" aria-label="Refresh data" :disabled="loading" @click="refreshData">
+                        <i class="fas fa-sync-alt" :class="{'fa-spin': loading}"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="status-row">
+                <div class="status-stack">
+                    <a href="/daemon/" class="status-widget" title="View Switchbot daemon details" aria-label="SwitchBot status">
+                        <span class="status-dot" :class="`status-dot-${getDaemonStatusTone()}`"></span>
+                        <img src="{% static 'homepage/icons/switchbot.png' %}" alt="" class="status-widget-icon">
+                    </a>
+                    <div class="status-widget" title="Govee status" aria-label="Govee status">
+                        <span class="status-dot" :class="`status-dot-${getGoveeStatusTone()}`"></span>
+                        <img src="{% static 'homepage/icons/govee.png' %}" alt="" class="status-widget-icon">
+                    </div>
+                    <div class="status-widget" title="Ruuvi status" aria-label="Ruuvi status">
+                        <span class="status-dot" :class="`status-dot-${getRuuviStatusTone()}`"></span>
+                        <img src="{% static 'homepage/icons/ruuvi.png' %}" alt="" class="status-widget-icon">
+                    </div>
+                </div>
+                <a class="desktop-link" href="/?desktop=1">Desktop view</a>
+            </div>
+        </header>
+
+        <main>
+            <h2 class="section-title">Current Readings</h2>
+
+            <div v-if="loading && currentTemperatures.length === 0" class="state-panel">
+                <div>
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 mb-0 text-secondary">Loading readings</p>
+                </div>
+            </div>
+
+            <div v-else-if="error" class="state-panel">
+                <div>
+                    <i class="fas fa-exclamation-triangle fa-2x mb-2 text-danger"></i>
+                    <p class="mb-3 text-danger">[[ error ]]</p>
+                    <button type="button" class="btn btn-outline-primary btn-sm" @click="refreshData">Try again</button>
+                </div>
+            </div>
+
+            <div v-else-if="currentTemperatures.length === 0" class="state-panel">
+                <div>
+                    <i class="fas fa-temperature-empty fa-2x mb-2 text-secondary"></i>
+                    <p class="mb-0 text-secondary">No readings yet</p>
+                </div>
+            </div>
+
+            <div v-else class="reading-list">
+                <a
+                    v-for="location in currentTemperatures"
+                    :key="location.pk || location.location"
+                    class="reading-card"
+                    :href="getDeviceDetailUrl(location)"
+                >
+                    <div class="reading-top">
+                        <div class="reading-name">
+                            <i :class="`fas fa-${location.icon}`"></i>
+                            <span>[[ location.location ]]</span>
+                        </div>
+                        <div class="reading-temp" :class="getTemperatureColor(location.temperature)">
+                            [[ formatNumber(location.temperature) ]]°C
+                        </div>
+                    </div>
+                    <div class="reading-meta">
+                        <div class="reading-meta-group">
+                            <span v-if="location.humidity !== null && location.humidity !== undefined">
+                                <i class="fas fa-tint"></i>[[ formatNumber(location.humidity) ]]%
+                            </span>
+                            <span v-if="location.device_count">
+                                <i class="fas fa-microchip"></i>[[ location.device_count ]] device<span v-if="location.device_count !== 1">s</span>
+                            </span>
+                        </div>
+                        <span><i class="fas fa-clock"></i>[[ formatTimestamp(location.timestamp) ]]</span>
+                    </div>
+                </a>
+            </div>
+
+            <h2 class="section-title">History</h2>
+            <section class="chart-panel">
+                <div class="chart-toolbar">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="History offset">
+                        <button type="button" class="btn btn-outline-secondary" @click="changeOffset(1)" aria-label="Go back in time">
+                            <i class="fas fa-backward"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" @click="changeOffset(-1)" :disabled="offsetMultiplier === 0" aria-label="Go forward in time">
+                            <i class="fas fa-forward"></i>
+                        </button>
+                    </div>
+                    <select class="form-select form-select-sm w-auto" v-model="selectedTimeRange" @change="changeTimeRange(selectedTimeRange)" aria-label="Time range">
+                        <option value="1">1 hour</option>
+                        <option value="6">6 hours</option>
+                        <option value="12">12 hours</option>
+                        <option value="24">24 hours</option>
+                        <option value="72">3 days</option>
+                        <option value="168">1 week</option>
+                    </select>
+                </div>
+
+                <div class="chart-tabs">
+                    <button type="button" class="chart-tab" :class="{active: activeChart === 'temperature'}" @click="setActiveChart('temperature')">
+                        <i class="fas fa-chart-line me-1"></i>Temperature
+                    </button>
+                    <button type="button" class="chart-tab" :class="{active: activeChart === 'humidity'}" :disabled="!hasHumidityData" @click="setActiveChart('humidity')">
+                        <i class="fas fa-tint me-1"></i>Humidity
+                    </button>
+                </div>
+
+                <div class="chart-frame" v-show="activeChart === 'temperature'">
+                    <canvas id="mobileTemperatureChart"></canvas>
+                </div>
+                <div class="chart-frame" v-show="activeChart === 'humidity' && hasHumidityData">
+                    <canvas id="mobileHumidityChart"></canvas>
+                </div>
+                <div v-if="activeChart === 'humidity' && !hasHumidityData" class="state-panel border-0">
+                    <p class="mb-0 text-secondary">No humidity history available</p>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+        const { createApp, ref, computed, onMounted, nextTick } = Vue;
+
+        createApp({
+            delimiters: ['[[', ']]'],
+            setup() {
+                const currentTemperatures = ref([]);
+                const historicalData = ref({});
+                const colorCache = ref({});
+                const loading = ref(false);
+                const error = ref(null);
+                const selectedTimeRange = ref('24');
+                const offsetMultiplier = ref(0);
+                const activeChart = ref('temperature');
+                const daemonStatus = ref({status: 'unknown', running: false});
+                const goveeStatus = ref({status: 'unknown'});
+                const ruuviStatus = ref({status: 'unknown'});
+                let temperatureChart = null;
+                let humidityChart = null;
+
+                const hasHumidityData = computed(() => (
+                    Object.values(historicalData.value).some((series) =>
+                        series.some((entry) => entry.humidity !== null && entry.humidity !== undefined)
+                    )
+                ));
+
+                const getDeviceDetailUrl = (location) => {
+                    if (location.location_detail_path) {
+                        return location.location_detail_path;
+                    }
+
+                    const slug = location.location_slug || location.location.toLowerCase().replace(/\s+/g, '-');
+                    return `/location/${location.pk}/${slug}/`;
+                };
+
+                const formatNumber = (value) => {
+                    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+                        return '--';
+                    }
+                    return Math.round(Number(value));
+                };
+
+                const formatTimestamp = (timestamp) => {
+                    if (!timestamp) {
+                        return 'Never';
+                    }
+
+                    const date = new Date(timestamp);
+                    const now = new Date();
+                    const diffMinutes = Math.floor((now - date) / (1000 * 60));
+
+                    if (diffMinutes < 1) return 'Just now';
+                    if (diffMinutes < 60) return `${diffMinutes}m ago`;
+                    if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)}h ago`;
+                    return date.toLocaleDateString();
+                };
+
+                const getTemperatureColor = (temp) => {
+                    if (temp < 15) return 'text-temp-cold';
+                    if (temp < 20) return 'text-temp-cool';
+                    if (temp < 25) return 'text-temp-normal';
+                    if (temp < 30) return 'text-temp-warm';
+                    return 'text-temp-hot';
+                };
+
+                const getHubPingValue = (status) => {
+                    if (!status || typeof status !== 'object') {
+                        return null;
+                    }
+                    if (typeof status.switchbot_hub_ping === 'boolean') {
+                        return status.switchbot_hub_ping;
+                    }
+                    if (typeof status.hub_connectivity?.hub_ping === 'boolean') {
+                        return status.hub_connectivity.hub_ping;
+                    }
+                    return null;
+                };
+
+                const getDaemonStatusTone = () => {
+                    if (daemonStatus.value?.switchbot_flatline_detected === true) {
+                        return 'danger';
+                    }
+                    if (daemonStatus.value?.status === 'active') {
+                        return getHubPingValue(daemonStatus.value) === false ? 'warning' : 'success';
+                    }
+                    if (daemonStatus.value?.status === 'stale') {
+                        return 'warning';
+                    }
+                    return 'danger';
+                };
+
+                const getGoveeStatusTone = () => {
+                    if (goveeStatus.value?.status === 'running') return 'success';
+                    if (goveeStatus.value?.status === 'initialized') return 'warning';
+                    return 'danger';
+                };
+
+                const getRuuviStatusTone = () => {
+                    if (ruuviStatus.value?.status === 'running') return 'success';
+                    if (ruuviStatus.value?.status === 'initialized') return 'warning';
+                    return 'danger';
+                };
+
+                const fetchJson = async (url, message) => {
+                    const response = await fetch(url);
+                    if (!response.ok) {
+                        throw new Error(message);
+                    }
+                    return response.json();
+                };
+
+                const fetchCurrentData = async (manual = false) => {
+                    currentTemperatures.value = await fetchJson(
+                        manual ? '/api/temperature/?manual=true' : '/api/temperature/',
+                        'Failed to fetch current readings'
+                    );
+                };
+
+                const fetchHistoricalData = async () => {
+                    historicalData.value = await fetchJson(
+                        `/api/historical/?hours=${selectedTimeRange.value}&offset=${offsetMultiplier.value}`,
+                        'Failed to fetch history'
+                    );
+                };
+
+                const fetchColors = async () => {
+                    try {
+                        colorCache.value = await fetchJson('/api/device/colours/', 'Failed to fetch colors');
+                    } catch (err) {
+                        console.error('Error fetching device colors:', err);
+                        colorCache.value = {};
+                    }
+                };
+
+                const fetchStatus = async () => {
+                    try {
+                        const [daemon, govee, ruuvi] = await Promise.all([
+                            fetchJson('/api/daemon/status/', 'Failed to fetch daemon status'),
+                            fetchJson('/api/govee/status/', 'Failed to fetch Govee status'),
+                            fetchJson('/api/ruuvi/status/', 'Failed to fetch Ruuvi status')
+                        ]);
+                        daemonStatus.value = daemon;
+                        goveeStatus.value = govee;
+                        ruuviStatus.value = ruuvi;
+                    } catch (err) {
+                        console.error('Error fetching status:', err);
+                    }
+                };
+
+                const buildDatasets = (metric) => (
+                    Object.entries(historicalData.value)
+                        .map(([name, series], index) => {
+                            const points = series
+                                .filter((entry) => entry[metric] !== null && entry[metric] !== undefined)
+                                .map((entry) => ({
+                                    x: new Date(entry.timestamp),
+                                    y: entry[metric]
+                                }));
+
+                            return {
+                                label: name,
+                                data: points,
+                                borderColor: colorCache.value[name] || `hsl(${(index * 60) % 360}, 70%, 50%)`,
+                                backgroundColor: colorCache.value[name] || `hsl(${(index * 60) % 360}, 70%, 50%)`,
+                                tension: 0.12,
+                                fill: false
+                            };
+                        })
+                        .filter((dataset) => dataset.data.length > 0)
+                );
+
+                const chartOptions = (title, min, max) => ({
+                    elements: {
+                        point: { radius: 0 }
+                    },
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            ticks: {
+                                maxRotation: 0,
+                                autoSkip: true,
+                                maxTicksLimit: 5
+                            },
+                            time: {
+                                displayFormats: {
+                                    hour: 'HH:mm',
+                                    day: 'MMM d'
+                                }
+                            }
+                        },
+                        y: {
+                            min,
+                            max,
+                            title: {
+                                display: true,
+                                text: title
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 18,
+                                boxHeight: 8,
+                                padding: 12
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    }
+                });
+
+                const renderTemperatureChart = () => {
+                    const canvas = document.getElementById('mobileTemperatureChart');
+                    if (!canvas) return;
+
+                    if (temperatureChart) {
+                        temperatureChart.destroy();
+                    }
+
+                    temperatureChart = new Chart(canvas, {
+                        type: 'line',
+                        data: {
+                            datasets: buildDatasets('temperature')
+                        },
+                        options: chartOptions('Temperature (°C)')
+                    });
+                };
+
+                const renderHumidityChart = () => {
+                    const canvas = document.getElementById('mobileHumidityChart');
+                    if (!canvas || !hasHumidityData.value) {
+                        if (humidityChart) {
+                            humidityChart.destroy();
+                            humidityChart = null;
+                        }
+                        return;
+                    }
+
+                    if (humidityChart) {
+                        humidityChart.destroy();
+                    }
+
+                    humidityChart = new Chart(canvas, {
+                        type: 'line',
+                        data: {
+                            datasets: buildDatasets('humidity')
+                        },
+                        options: chartOptions('Humidity (%)', 0, 100)
+                    });
+                };
+
+                const renderCharts = async () => {
+                    await nextTick();
+                    renderTemperatureChart();
+                    renderHumidityChart();
+                };
+
+                const refreshData = async (manual = true) => {
+                    loading.value = true;
+                    error.value = null;
+
+                    try {
+                        await Promise.all([
+                            fetchCurrentData(manual),
+                            fetchHistoricalData(),
+                            fetchColors(),
+                            fetchStatus()
+                        ]);
+
+                        if (activeChart.value === 'humidity' && !hasHumidityData.value) {
+                            activeChart.value = 'temperature';
+                        }
+                        await renderCharts();
+                    } catch (err) {
+                        error.value = err.message || 'Failed to load dashboard data';
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const changeTimeRange = async (hours) => {
+                    selectedTimeRange.value = hours;
+                    await refreshData(false);
+                };
+
+                const changeOffset = async (direction) => {
+                    offsetMultiplier.value = Math.max(0, offsetMultiplier.value + direction);
+                    await refreshData(false);
+                };
+
+                const setActiveChart = async (chartName) => {
+                    if (chartName === 'humidity' && !hasHumidityData.value) {
+                        return;
+                    }
+                    activeChart.value = chartName;
+                    await nextTick();
+                    if (chartName === 'temperature' && temperatureChart) {
+                        temperatureChart.resize();
+                    }
+                    if (chartName === 'humidity' && humidityChart) {
+                        humidityChart.resize();
+                    }
+                };
+
+                const switchTheme = () => {
+                    const htmlElement = document.documentElement;
+                    const nextTheme = htmlElement.getAttribute('data-bs-theme') === 'light' ? 'dark' : 'light';
+                    htmlElement.setAttribute('data-bs-theme', nextTheme);
+                    localStorage.setItem('theme', nextTheme);
+                };
+
+                onMounted(() => {
+                    localStorage.removeItem('temperatureDashboardDesktopView');
+                    const savedTheme = localStorage.getItem('theme');
+                    if (savedTheme) {
+                        document.documentElement.setAttribute('data-bs-theme', savedTheme);
+                    }
+                    refreshData(false);
+                    setInterval(() => refreshData(false), 5 * 60 * 1000);
+                });
+
+                return {
+                    currentTemperatures,
+                    loading,
+                    error,
+                    selectedTimeRange,
+                    offsetMultiplier,
+                    activeChart,
+                    hasHumidityData,
+                    refreshData,
+                    changeTimeRange,
+                    changeOffset,
+                    setActiveChart,
+                    switchTheme,
+                    getDeviceDetailUrl,
+                    getTemperatureColor,
+                    getDaemonStatusTone,
+                    getGoveeStatusTone,
+                    getRuuviStatusTone,
+                    formatNumber,
+                    formatTimestamp
+                };
+            }
+        }).mount('#mobile-app');
+    </script>
+</body>
+</html>

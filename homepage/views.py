@@ -304,6 +304,10 @@ def home(request):
     return render(request, "homepage/home.html", {})
 
 
+def mobile_home(request):
+    return render(request, "homepage/mobile_home.html", {})
+
+
 def basic(request):
     temeperature_data = [
         {
