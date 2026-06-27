@@ -393,6 +393,15 @@ class TemperatureViewTests(TestCase):
         response = self.client.get(reverse("home"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Temperature Dashboard")
+        self.assertContains(response, "temperatureDashboardDesktopView")
+
+    def test_mobile_home_view(self):
+        """Test the mobile dashboard view."""
+        response = self.client.get(reverse("mobile_home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Temperature Dashboard")
+        self.assertContains(response, 'id="mobile-app"')
+        self.assertContains(response, "Desktop view")
 
     def test_basic_view(self):
         """Test the basic temperature view."""

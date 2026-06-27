@@ -32,7 +32,7 @@ bleak
 Authlib>=1.6.11  # Security: CVE-2026-41425
 
 # Security updates for transitive dependencies
-urllib3>=2.6.0
+urllib3>=2.7.0 # Security: CVE-2026-44432
 sqlparse>=0.5.4
 filelock>=3.20.1
 marshmallow>=4.1.2  # Security: CVE-2025-68480
@@ -41,3 +41,4 @@ cryptography>=46.0.5  # Security: CVE-2026-26007
 wheel>=0.46.2  # Security: CVE-2026-24049
 pygments>=2.20.0 # Security: CVE-2026-4539
 requests>=2.33.0 # Security: CVE-2026-25645
+idna>=3.15 # Security: CVE-2026-45409
