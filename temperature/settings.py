@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "homepage",
     "location",
     "daemon_dashboard",
+    "maintenance",
 ]
 
 MIDDLEWARE = [

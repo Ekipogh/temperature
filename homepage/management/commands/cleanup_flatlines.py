@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from itertools import islice
 from typing import Dict, Iterable, List, Optional
 
@@ -9,6 +8,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from homepage.models import Temperature
+from homepage.services.flatlines import find_flatline_runs
 
 
 def _chunked(items: List[int], size: int) -> Iterable[List[int]]:
@@ -19,17 +19,6 @@ def _chunked(items: List[int], size: int) -> Iterable[List[int]]:
         if not chunk:
             break
         yield chunk
-
-
-@dataclass
-class FlatlineRun:
-    location: str
-    start_timestamp: timezone.datetime
-    end_timestamp: timezone.datetime
-    count: int
-    temperature: float
-    humidity: Optional[float]
-    delete_ids: List[int]
 
 
 class Command(BaseCommand):
@@ -99,7 +88,7 @@ class Command(BaseCommand):
 
         queryset = Temperature.objects.annotate(
             location_name=F("device__location__name")
-        ).order_by("location_name", "timestamp", "id")
+        ).order_by("device_id", "timestamp", "id")
         if locations:
             queryset = queryset.filter(location_name__in=locations)
         if since_dt:
@@ -108,10 +97,10 @@ class Command(BaseCommand):
             queryset = queryset.filter(timestamp__lte=until_dt)
 
         records = queryset.values(
-            "id", "location_name", "timestamp", "temperature", "humidity"
+            "id", "device_id", "location_name", "timestamp", "temperature", "humidity"
         ).iterator(chunk_size=2000)
 
-        runs = self._find_flatline_runs(
+        runs = find_flatline_runs(
             records,
             min_run_length=min_run_length,
             tolerance=tolerance,
@@ -203,88 +192,3 @@ class Command(BaseCommand):
 
         return parsed
 
-    def _find_flatline_runs(
-        self,
-        records,
-        min_run_length: int,
-        tolerance: float,
-        delete_full_runs: bool,
-    ) -> List[FlatlineRun]:
-        runs: List[FlatlineRun] = []
-        current_run: List[dict] = []
-        current_location: Optional[str] = None
-
-        for record in records:
-            record_location = record["location_name"]
-
-            if current_location != record_location:
-                self._finalize_run(
-                    current_run,
-                    runs,
-                    min_run_length=min_run_length,
-                    delete_full_runs=delete_full_runs,
-                )
-                current_run = [record]
-                current_location = record_location
-                continue
-
-            if self._is_same_reading(current_run[-1], record, tolerance=tolerance):
-                current_run.append(record)
-            else:
-                self._finalize_run(
-                    current_run,
-                    runs,
-                    min_run_length=min_run_length,
-                    delete_full_runs=delete_full_runs,
-                )
-                current_run = [record]
-
-        self._finalize_run(
-            current_run,
-            runs,
-            min_run_length=min_run_length,
-            delete_full_runs=delete_full_runs,
-        )
-
-        return runs
-
-    def _finalize_run(
-        self,
-        run_records: List[dict],
-        runs: List[FlatlineRun],
-        min_run_length: int,
-        delete_full_runs: bool,
-    ) -> None:
-        if len(run_records) < min_run_length:
-            return
-
-        if delete_full_runs:
-            delete_ids = [record["id"] for record in run_records]
-        else:
-            delete_ids = [record["id"] for record in run_records[1:]]
-
-        runs.append(
-            FlatlineRun(
-                location=run_records[0]["location_name"],
-                start_timestamp=run_records[0]["timestamp"],
-                end_timestamp=run_records[-1]["timestamp"],
-                count=len(run_records),
-                temperature=run_records[0]["temperature"],
-                humidity=run_records[0]["humidity"],
-                delete_ids=delete_ids,
-            )
-        )
-
-    def _is_same_reading(self, previous: dict, current: dict, tolerance: float) -> bool:
-        prev_humidity = previous["humidity"]
-        curr_humidity = current["humidity"]
-
-        if prev_humidity is None or curr_humidity is None:
-            humidity_match = prev_humidity is None and curr_humidity is None
-        else:
-            humidity_match = abs(prev_humidity - curr_humidity) <= tolerance
-
-        return (
-            abs(previous["temperature"] - current["temperature"]) <= tolerance
-            and humidity_match
-        )
