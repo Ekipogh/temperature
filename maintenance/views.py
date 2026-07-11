@@ -11,14 +11,17 @@ from django.views.decorators.http import require_POST
 from homepage.models import Device, Temperature
 from homepage.services.flatlines import find_flatline_runs
 
-
 PROPOSAL_SALT = "maintenance.reading-proposal"
 
 
 def _day_window(request):
     try:
-        start_days = max(1, int(request.GET.get("start_days", request.POST.get("start_days", 30))))
-        end_days = max(0, int(request.GET.get("end_days", request.POST.get("end_days", 0))))
+        start_days = max(
+            1, int(request.GET.get("start_days", request.POST.get("start_days", 30)))
+        )
+        end_days = max(
+            0, int(request.GET.get("end_days", request.POST.get("end_days", 0)))
+        )
     except (TypeError, ValueError):
         start_days, end_days = 30, 0
     if start_days < end_days:
@@ -31,7 +34,9 @@ def _proposal_token(payload):
 
 
 def _scan_readings(start_date, end_date):
-    devices = list(Device.objects.select_related("location").order_by("location", "name"))
+    devices = list(
+        Device.objects.select_related("location").order_by("location", "name")
+    )
     readings_by_device = {device.id: [] for device in devices}
     readings = (
         Temperature.objects.filter(
@@ -44,8 +49,13 @@ def _scan_readings(start_date, end_date):
             device_name=models.F("device__name"),
         )
         .values(
-            "id", "device_id", "device_name", "location_name", "timestamp",
-            "temperature", "humidity",
+            "id",
+            "device_id",
+            "device_name",
+            "location_name",
+            "timestamp",
+            "temperature",
+            "humidity",
         )
         .order_by("device_id", "timestamp", "id")
         .iterator(chunk_size=2000)
@@ -95,7 +105,11 @@ def _scan_readings(start_date, end_date):
                 "end": run.end_timestamp.isoformat(),
                 "count": run.count,
             }
-            proposal = {"run": run, "token": _proposal_token(payload), "delete_ids": run.delete_ids}
+            proposal = {
+                "run": run,
+                "token": _proposal_token(payload),
+                "delete_ids": run.delete_ids,
+            }
             runs.append(proposal)
             proposals.append(proposal)
         flatlines_by_device[device] = runs
@@ -115,7 +129,9 @@ def maintenance(request):
         "maintenance/maintenance.html",
         {
             "zero_readings_list": zero_groups,
-            "zero_reading_count": sum(len(group["delete_ids"]) for group in zero_groups),
+            "zero_reading_count": sum(
+                len(group["delete_ids"]) for group in zero_groups
+            ),
             "flat_line_readings_list": flatlines,
             "flatline_run_count": flatline_run_count,
             "start_days": start_days,
@@ -143,15 +159,23 @@ def clean_proposals(request):
             now - timezone.timedelta(days=end_days),
         )
         current_by_token = {proposal["token"]: proposal for proposal in current}
-        valid = [current_by_token[token] for token in selected if token in current_by_token]
+        valid = [
+            current_by_token[token] for token in selected if token in current_by_token
+        ]
         stale_count = len(selected) - len(valid)
-        ids = {reading_id for proposal in valid for reading_id in proposal["delete_ids"]}
+        ids = {
+            reading_id for proposal in valid for reading_id in proposal["delete_ids"]
+        }
         with transaction.atomic():
             deleted_count, _ = Temperature.objects.filter(id__in=ids).delete()
         if deleted_count:
-            messages.success(request, f"Successfully deleted {deleted_count} garbage readings.")
+            messages.success(
+                request, f"Successfully deleted {deleted_count} garbage readings."
+            )
         if stale_count:
-            messages.warning(request, f"Skipped {stale_count} stale or invalid proposals.")
+            messages.warning(
+                request, f"Skipped {stale_count} stale or invalid proposals."
+            )
 
     query = urlencode({"start_days": start_days, "end_days": end_days})
     return redirect(f"{reverse('maintenance')}?{query}")
