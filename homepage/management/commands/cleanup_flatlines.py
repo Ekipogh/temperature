@@ -191,4 +191,3 @@ class Command(BaseCommand):
             parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
 
         return parsed
-
