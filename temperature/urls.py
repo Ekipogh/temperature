@@ -25,6 +25,7 @@ urlpatterns = [
     path("", include("homepage.urls")),
     path("location/", include("location.urls")),
     path("daemon/", include("daemon_dashboard.urls")),
+    path("maintenance/", include("maintenance.urls")),
 ]
 
 if settings.DEBUG:

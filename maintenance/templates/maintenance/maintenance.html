@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reading Maintenance · Temperature Monitor</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #17202a;
+        --muted: #667085;
+        --line: #e4e7ec;
+        --surface: #ffffff;
+        --canvas: #f5f7fb;
+        --brand: #4f46e5;
+        --brand-dark: #3730a3;
+        --danger: #b42318;
+        --danger-bg: #fff1f0;
+        --warning: #9a6700;
+        --warning-bg: #fff8e1;
+        --success: #087443;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        background: var(--canvas);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .topbar {
+        background: #171a2b;
+        color: #fff;
+      }
+
+      .topbar-inner,
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
+      }
+
+      .topbar-inner {
+        min-height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+      }
+
+      .brand {
+        font-size: 1.05rem;
+        font-weight: 750;
+        text-decoration: none;
+        letter-spacing: -0.01em;
+      }
+
+      nav {
+        display: flex;
+        gap: 8px;
+      }
+
+      nav a {
+        padding: 8px 12px;
+        border-radius: 8px;
+        color: #d0d5dd;
+        font-size: 0.9rem;
+        text-decoration: none;
+      }
+
+      nav a:hover,
+      nav a[aria-current='page'] {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      main {
+        padding: 48px 0 64px;
+      }
+
+      .page-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 28px;
+      }
+
+      .eyebrow {
+        margin: 0 0 7px;
+        color: var(--brand);
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 5vw, 3rem);
+        line-height: 1.08;
+        letter-spacing: -0.04em;
+      }
+
+      .lead {
+        max-width: 640px;
+        margin: 12px 0 0;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .pagination {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex: 0 0 auto;
+      }
+
+      .page-button {
+        min-height: 42px;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 14px;
+        border: 1px solid #d0d5dd;
+        border-radius: 9px;
+        background: #fff;
+        color: #344054;
+        font-weight: 700;
+        text-decoration: none;
+      }
+
+      .page-button:hover {
+        border-color: var(--brand);
+        color: var(--brand);
+      }
+
+      .page-button.disabled {
+        color: #98a2b3;
+        background: #f2f4f7;
+        pointer-events: none;
+      }
+
+      .page-range {
+        min-width: 190px;
+        color: #344054;
+        font-size: 0.84rem;
+        font-weight: 700;
+        text-align: center;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 28px;
+      }
+
+      .stat,
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+      }
+
+      .stat {
+        padding: 20px;
+      }
+
+      .messages {
+        display: grid;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+
+      .message {
+        padding: 14px 16px;
+        border: 1px solid #b2ddc8;
+        border-radius: 10px;
+        color: var(--success);
+        background: #ecfdf3;
+        font-weight: 650;
+      }
+
+      .message.error {
+        border-color: #fecdca;
+        color: var(--danger);
+        background: var(--danger-bg);
+      }
+
+      .message.warning {
+        border-color: #fedf89;
+        color: var(--warning);
+        background: var(--warning-bg);
+      }
+      .stat-label {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .stat-value {
+        margin-top: 4px;
+        font-size: 1.75rem;
+        font-weight: 780;
+      }
+
+      .panel {
+        margin-bottom: 20px;
+        overflow: hidden;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 20px 22px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .panel-title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .panel-title h2 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+
+      .icon {
+        width: 36px;
+        height: 36px;
+        display: grid;
+        place-items: center;
+        border-radius: 10px;
+        font-weight: 850;
+      }
+
+      .icon.zero {
+        color: var(--danger);
+        background: var(--danger-bg);
+      }
+      .icon.flat {
+        color: var(--warning);
+        background: var(--warning-bg);
+      }
+
+      .badge {
+        padding: 4px 9px;
+        border-radius: 999px;
+        color: #344054;
+        background: #f2f4f7;
+        font-size: 0.75rem;
+        font-weight: 750;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9rem;
+      }
+
+      th,
+      td {
+        padding: 13px 22px;
+        border-bottom: 1px solid #f0f1f3;
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      th {
+        color: var(--muted);
+        background: #fcfcfd;
+        font-size: 0.72rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      .reading-zero {
+        color: var(--danger);
+        font-weight: 750;
+      }
+
+      .cleanup-bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding: 14px 18px; border: 1px solid #d0d5dd; border-radius: 12px; background: rgba(255,255,255,.96); box-shadow: 0 8px 24px rgba(16,24,40,.12); }
+      .cleanup-button { min-height: 42px; padding: 0 16px; border: 0; border-radius: 9px; color: #fff; background: var(--danger); font: inherit; font-weight: 750; cursor: pointer; }
+
+      .device-section + .device-section {
+        border-top: 1px solid var(--line);
+      }
+
+      .device-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 15px 22px;
+        background: #fcfcfd;
+      }
+
+      .device-name {
+        font-weight: 750;
+      }
+      .device-location {
+        margin-left: 7px;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .empty {
+        padding: 34px 22px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .empty strong {
+        display: block;
+        margin-bottom: 5px;
+        color: var(--success);
+      }
+
+      @media (max-width: 760px) {
+        .topbar-inner {
+          align-items: flex-start;
+          flex-direction: column;
+          padding: 16px 0;
+        }
+        nav {
+          width: 100%;
+          overflow-x: auto;
+        }
+        .page-head {
+          align-items: stretch;
+          flex-direction: column;
+        }
+        .pagination {
+          justify-content: space-between;
+        }
+        .page-range {
+          min-width: 0;
+        }
+        .stats {
+          grid-template-columns: 1fr;
+        }
+        main {
+          padding-top: 32px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="{% url 'home' %}">Temperature Monitor</a>
+        <nav aria-label="Primary navigation">
+          <a href="{% url 'home' %}">Dashboard</a>
+          <a href="{% url 'manage_devices' %}">Devices</a>
+          <a href="{% url 'maintenance' %}" aria-current="page">Maintenance</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      {% if messages %}
+        <div class="messages" role="status" aria-live="polite">
+          {% for message in messages %}
+            <div class="message {{ message.tags }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <section class="page-head">
+        <div>
+          <p class="eyebrow">Data quality</p>
+          <h1>Reading maintenance</h1>
+          <p class="lead">Review readings that look incorrect before cleaning them from your temperature history.</p>
+        </div>
+        <div class="pagination" role="navigation" aria-label="Reading date windows">
+          {% if end_days > 0 %}
+            <a class="page-button" href="?start_days={{ newer_start_days }}&amp;end_days={{ newer_end_days }}" rel="prev">← Newer</a>
+          {% else %}
+            <span class="page-button disabled" aria-disabled="true">← Newer</span>
+          {% endif %}
+          <span class="page-range">{{ start_date|date:'M j, Y' }} – {{ end_date|date:'M j, Y' }}</span>
+          <a class="page-button" href="?start_days={{ older_start_days }}&amp;end_days={{ older_end_days }}" rel="next">Older →</a>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="Scan summary">
+        <article class="stat">
+          <div class="stat-label">Zero readings</div>
+          <div class="stat-value">{{ zero_reading_count }}</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">Flatline runs</div>
+          <div class="stat-value">{{ flatline_run_count }}</div>
+        </article>
+        <article class="stat">
+          <div class="stat-label">Scan period</div>
+          <div class="stat-value">{{ end_days }}–{{ start_days }} days ago</div>
+        </article>
+      </section>
+
+      <form method="post" action="{% url 'clean_proposals' %}" onsubmit="return confirm('Permanently delete the selected garbage readings?');">
+        {% csrf_token %}
+        <input type="hidden" name="start_days" value="{{ start_days }}">
+        <input type="hidden" name="end_days" value="{{ end_days }}">
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="icon zero" aria-hidden="true">0</span>
+            <h2>Zero readings</h2>
+          </div>
+          <span class="badge">{{ zero_reading_count }} found</span>
+        </div>
+        {% if zero_readings_list %}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Location</th>
+                  <th>Recorded</th>
+                  <th>Temperature</th>
+                  <th>Humidity</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for reading in zero_readings_list %}
+                  <tr>
+                    <td>{{ reading.device.name }}</td>
+                    <td>{{ reading.device.location.name }}</td>
+                    <td>{{ reading.start_timestamp|date:'M j, Y · H:i' }} – {{ reading.end_timestamp|date:'M j, Y · H:i' }}</td>
+                    <td class="reading-zero">0.0°C</td>
+                    <td class="reading-zero">0.0%</td>
+                    <td>
+                      <label><input type="checkbox" name="proposals" value="{{ reading.token }}" data-delete-count="{{ reading.delete_ids|length }}"> Select {{ reading.delete_ids|length }}</label>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="empty">
+            <strong>No zero readings found</strong>Temperature and humidity never returned zero together in this period.
+          </div>
+        {% endif %}
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="icon flat" aria-hidden="true">—</span>
+            <h2>Flatline proposals</h2>
+          </div>
+          <span class="badge">5+ identical readings</span>
+        </div>
+        {% if flatline_run_count %}
+          {% for device, flatlines in flat_line_readings_list.items %}
+            {% if flatlines %}
+              <div class="device-section">
+                <div class="device-head">
+                  <div>
+                    <span class="device-name">{{ device.name }}</span><span class="device-location">{{ device.location.name }}</span>
+                  </div>
+                  <span class="badge">{{ flatlines|length }} run{{ flatlines|length|pluralize }}</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Started</th>
+                        <th>Ended</th>
+                        <th>Value</th>
+                        <th>Readings</th>
+                        <th>Proposed removal</th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for flatline in flatlines %}
+                        <tr>
+                          <td>{{ flatline.run.start_timestamp|date:'M j, Y · H:i' }}</td>
+                          <td>{{ flatline.run.end_timestamp|date:'M j, Y · H:i' }}</td>
+                          <td>{{ flatline.run.temperature|floatformat:2 }}°C / {{ flatline.run.humidity|floatformat:2|default:'—' }}%</td>
+                          <td>{{ flatline.run.count }}</td>
+                          <td>
+                            <strong>{{ flatline.delete_ids|length }}</strong> duplicates
+                          </td>
+                          <td>
+                            <label><input type="checkbox" name="proposals" value="{{ flatline.token }}" data-delete-count="{{ flatline.delete_ids|length }}"> Select</label>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <div class="empty">
+            <strong>No flatlines found</strong>No device repeated the same reading five times in this period.
+          </div>
+        {% endif %}
+      </section>
+        <div class="cleanup-bar">
+          <span><strong id="selected-count">0</strong> readings selected for deletion</span>
+          <button class="cleanup-button" type="submit">Clean selected</button>
+        </div>
+      </form>
+    </main>
+
+    <script>
+      const boxes = document.querySelectorAll('input[name="proposals"]');
+      const count = document.getElementById('selected-count');
+      const updateCount = () => { count.textContent = Array.from(boxes).filter(box => box.checked).reduce((total, box) => total + Number(box.dataset.deleteCount), 0); };
+      boxes.forEach(box => box.addEventListener('change', updateCount));
+    </script>
+
+    <footer class="topbar">
+      <div class="topbar-inner">
+        <p>&copy; 2024 Temperature Monitor</p>
+      </div>
+    </footer>
+  </body>
+</html>
